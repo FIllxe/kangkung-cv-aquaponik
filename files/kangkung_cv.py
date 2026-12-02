@@ -373,6 +373,57 @@ def koreksi_wb_hangat(bgr):
     return out, tuple(round(g_val, 3) for g_val in gains), True
 
 
+def normalisasi_kecerahan_adaptif(bgr, target_v=128.0):
+    """Normalisasi kecerahan & kontras visual secara adaptif (WB + Auto-Gamma + CLAHE V).
+
+    Menyeimbangkan gambar saat kondisi gelap, mendung, maupun terlalu terang/glare
+    tanpa merusak Hue warna daun, sehingga tampilan video/capture di web ikut adaptif.
+    """
+    if bgr is None or bgr.size == 0:
+        return bgr, {"gamma": 1.0, "v_before": 0.0, "v_after": 0.0}
+
+    bgr_wb, _, wb_aktif = koreksi_wb_hangat(bgr)
+    hsv = cv2.cvtColor(bgr_wb, cv2.COLOR_BGR2HSV)
+    h, s, v = cv2.split(hsv)
+
+    v_mean = float(np.mean(v))
+    v_med = float(np.median(v))
+    lum = float(np.clip(0.6 * v_mean + 0.4 * v_med, 18.0, 238.0))
+
+    # Hitung gamma adaptif menuju mid-tone target_v (128); redam di zona nyaman (105..155)
+    if 105.0 <= lum <= 155.0:
+        gamma = 1.0
+    else:
+        raw_gamma = float(np.log(target_v / 255.0) / np.log(lum / 255.0))
+        gamma = float(np.clip(raw_gamma, 0.50, 2.20))
+
+    if abs(gamma - 1.0) > 0.03:
+        inv = np.arange(256, dtype=np.float32) / 255.0
+        lut = np.clip((inv ** gamma) * 255.0, 0, 255).astype(np.uint8)
+        v_gamma = cv2.LUT(v, lut)
+    else:
+        v_gamma = v
+
+    if lum > 165.0:
+        # Pada kondisi sangat terang/silau, hindari CLAHE mengangkat ulang kecerahan
+        v_final = v_gamma
+    else:
+        clahe = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(8, 8))
+        v_clahe = clahe.apply(v_gamma)
+        v_final = np.clip(
+            0.40 * v_clahe.astype(np.float32) + 0.60 * v_gamma.astype(np.float32),
+            0, 255
+        ).astype(np.uint8)
+
+    bgr_norm = cv2.cvtColor(cv2.merge([h, s, v_final]), cv2.COLOR_HSV2BGR)
+    return bgr_norm, {
+        "gamma": round(gamma, 2),
+        "v_before": round(v_mean, 1),
+        "v_after": round(float(np.mean(v_final)), 1),
+        "wb_cast": bool(wb_aktif),
+    }
+
+
 def segmentasi_hijau_adaptif(bgr, adaptif=True):
     """Segmentasi mask daun hijau (muda + mature) dengan optimasi WB, CLAHE V, & glare S.
 

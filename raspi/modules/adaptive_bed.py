@@ -802,9 +802,9 @@ def proyeksi_grid_ke_frame(pts_src, rows=None, cols=None):
     return sel_list
 
 
-def gambar_grid_dalam_box(frame, pts, zona_list, alpha_fill=0.25, alpha_dark=0.4):
+def gambar_grid_dalam_box(frame, pts, zona_list, alpha_fill=0.30, alpha_dark=0.35):
     """
-    Gambar grid status 4x6 DI DALAM polygon bed di frame asli.
+    Gambar grid status 4x6 DI DALAM polygon bed di frame asli (gaya anotasi bed lapangan).
 
     Args:
         frame: frame asli (BGR)
@@ -814,12 +814,12 @@ def gambar_grid_dalam_box(frame, pts, zona_list, alpha_fill=0.25, alpha_dark=0.4
         alpha_dark: opacity dark overlay di luar bed
 
     Returns:
-        frame dengan grid + overlay
+        frame dengan grid + border kuning + titik sudut hijau + coverage %
     """
     overlay = frame.copy()
     zona_quads = proyeksi_grid_ke_frame(pts)
 
-    # Gelapkan area di luar bed
+    # Gelapkan area di luar bed secara halus
     p = pts.astype(np.int32).reshape(-1, 1, 2)
     mask_bed = np.zeros(frame.shape[:2], dtype=np.uint8)
     cv2.fillPoly(mask_bed, [p], 255)
@@ -828,7 +828,7 @@ def gambar_grid_dalam_box(frame, pts, zona_list, alpha_fill=0.25, alpha_dark=0.4
     dark[mask_out > 0] = (dark[mask_out > 0] * 0.6).astype(np.uint8)
     frame = cv2.addWeighted(frame, 1 - alpha_dark, dark, alpha_dark, 0)
 
-    # Isi warna per zona
+    # Isi warna status kesiapan panen per zona
     for i, quad in enumerate(zona_quads):
         if i < len(zona_list):
             status = zona_list[i]["status"]
@@ -837,14 +837,23 @@ def gambar_grid_dalam_box(frame, pts, zona_list, alpha_fill=0.25, alpha_dark=0.4
 
     frame = cv2.addWeighted(frame, 1 - alpha_fill, overlay, alpha_fill, 0)
 
-    # Border grid + label
+    # Garis grid putih + persentase coverage di tengah tiap sel
     for i, quad in enumerate(zona_quads):
-        cv2.polylines(frame, [quad.astype(np.int32)], True, (255, 255, 255), 1)
+        cv2.polylines(frame, [quad.astype(np.int32)], True, (255, 255, 255), 1, cv2.LINE_AA)
         if i < len(zona_list):
-            cx = int(quad[0][0][0] + (quad[2][0][0] - quad[0][0][0]) * 0.5)
-            cy = int(quad[0][0][1] + (quad[2][0][1] - quad[0][0][1]) * 0.5)
-            cv2.putText(frame, zona_list[i]["zona"], (cx - 25, cy + 5),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1)
+            cx = int(quad[:, 0, 0].mean())
+            cy = int(quad[:, 0, 1].mean())
+            cov_val = float(zona_list[i].get("coverage", 0.0))
+            txt = f"{cov_val:.0f}%"
+            cv2.putText(frame, txt, (cx - 16, cy + 5),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 2, cv2.LINE_AA)
+            cv2.putText(frame, txt, (cx - 16, cy + 5),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+
+    # Border polygon kuning tebal + 4 titik sudut hijau
+    cv2.polylines(frame, [p], True, (0, 255, 255), 3, cv2.LINE_AA)
+    for pt in pts:
+        cv2.circle(frame, (int(pt[0]), int(pt[1])), 5, (0, 255, 0), -1, cv2.LINE_AA)
 
     return frame
 

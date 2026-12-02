@@ -8,7 +8,7 @@
   "usb_height": 1080,
   "csi_warmup_detik": 2.0,
   "max_width": 960,
-  "interval_menit": 10,
+  "interval_menit": 60,
   "kamera_warmup": 5,
   "bed_lost_max": 3,
   "suhu_maks_c": 75.0,

@@ -23,7 +23,8 @@ sys.path.insert(0, str(BASE / "modules"))
 from adaptive_bed import (deteksi_sudut_bed, CornerSmoother, matriks_warp,
                           warp_bed, resize_frame, gambar_grid_dalam_box,
                           analisis_bed_lengkap)
-from kangkung_cv import get_status, get_kesehatan, BED_CONFIG
+from kangkung_cv import (get_status, get_kesehatan, BED_CONFIG,
+                         normalisasi_kecerahan_adaptif)
 from fuzzy_export import hitung_fuzzy
 from thermal_guard import dalam_batas
 import camera_pi
@@ -70,8 +71,9 @@ def ambil_frame(cfg):
             import urllib.request
             tok_file = Path.home() / ".config/kangkung-camera.token"
             tok = tok_file.read_text(encoding="utf-8").strip() if tok_file.exists() else ""
-            url = f"http://127.0.0.1:8787/snapshot.jpg?token={tok}"
-            with urllib.request.urlopen(url, timeout=2.5) as resp:
+            # /snapshot_once.jpg mengambil 1 frame on-demand aman-thread (lalu kamera otomatis OFF lagi bila standby)
+            url = f"http://127.0.0.1:8787/snapshot_once.jpg?token={tok}"
+            with urllib.request.urlopen(url, timeout=8.0) as resp:
                 arr = np.asarray(bytearray(resp.read()), dtype=np.uint8)
                 fr_live = cv2.imdecode(arr, cv2.IMREAD_COLOR)
                 if fr_live is not None:
@@ -116,21 +118,74 @@ def ambil_frame(cfg):
     return frame
 
 
+def _ambil_bed_pts_live(frame_shape):
+    """Ambil sudut bed ternormalisasi dari camera_live (port 8787) jika deteksi 1 frame miss."""
+    try:
+        import urllib.request
+        tok_file = Path.home() / ".config/kangkung-camera.token"
+        tok = tok_file.read_text(encoding="utf-8").strip() if tok_file.exists() else ""
+        url = f"http://127.0.0.1:8787/vision.json?token={tok}"
+        with urllib.request.urlopen(url, timeout=1.5) as resp:
+            vis = json.loads(resp.read().decode("utf-8"))
+        raw_pts = vis.get("bed_pts")
+        if vis.get("bed_detected") and isinstance(raw_pts, list) and len(raw_pts) == 4:
+            H, W = frame_shape[:2]
+            return np.float32([[float(p[0]) * W, float(p[1]) * H] for p in raw_pts])
+    except Exception:
+        pass
+    return None
+
+
 def analisis(frame, smoother):
-    """Deteksi bed -> warp -> mask warna -> hasil per zona + global."""
+    """Normalisasi kecerahan adaptif -> deteksi bed -> warp -> mask warna -> hasil per zona + global."""
+    frame, _ = normalisasi_kecerahan_adaptif(frame)
     pts = deteksi_sudut_bed(frame)
     if pts is None:
-        print("[INFO] Kontur bed belum terdeteksi, fallback menggunakan area frame penuh.")
-        H, W = frame.shape[:2]
-        pts = np.float32([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]])
+        live_pts = _ambil_bed_pts_live(frame.shape)
+        if live_pts is not None:
+            pts = live_pts
+        else:
+            print("[INFO] Kontur bed belum terdeteksi, fallback menggunakan area frame penuh.")
+            H, W = frame.shape[:2]
+            pts = np.float32([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]])
     else:
         pts = smoother.update(pts)
     warped = warp_bed(frame, matriks_warp(pts))
-    return analisis_bed_lengkap(warped, adaptif=True)
+    hasil = analisis_bed_lengkap(warped, adaptif=True)
+    hasil["frame_norm"] = frame
+    hasil["pts"] = pts
+    return hasil
 
 
-def gambar_snapshot(warped, zona):
-    """Snapshot beranotasi (kanvas warp top-down) + HUD untuk dashboard."""
+def gambar_snapshot(warped, zona, frame_norm=None, pts=None, psi=None):
+    """Snapshot beranotasi gaya img_5159 (grid 4x6 + border kuning di frame asli) + HUD."""
+    cov = float(np.mean([v["coverage"] for v in zona.values()]))
+    kun = float(np.mean([v["pct_kuning"] for v in zona.values()]))
+    cok = float(np.mean([v["pct_coklat"] for v in zona.values()]))
+
+    if frame_norm is not None and pts is not None:
+        zona_list = [dict(z, zona=zid) for zid, z in zona.items()]
+        disp = gambar_grid_dalam_box(frame_norm.copy(), pts, zona_list)
+        siap_cnt = sum(1 for z in zona_list if z.get("status") == "siap_panen")
+        H_d, W_d = disp.shape[:2]
+        ov = disp.copy()
+        cv2.rectangle(ov, (0, 0), (W_d, 34), (15, 18, 22), -1)
+        cv2.rectangle(ov, (0, H_d - 30), (W_d, H_d), (15, 18, 22), -1)
+        disp = cv2.addWeighted(ov, 0.58, disp, 0.42, 0)
+        psi_str = f"{psi:.1f}%" if psi is not None else "-"
+        cv2.putText(
+            disp,
+            f"HSV Adaptif | Panen:{siap_cnt}/24 | {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            (12, 23), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (230, 235, 240), 1, cv2.LINE_AA,
+        )
+        cv2.putText(
+            disp,
+            f"Cov:{cov:.1f}%  Kun:{kun:.1f}%  Cok:{cok:.1f}%  PSI:{psi_str}",
+            (12, H_d - 9), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (100, 255, 150), 1, cv2.LINE_AA,
+        )
+        return disp
+
+    # Fallback kanvas warp jika frame_norm/pts tidak tersedia
     disp = warped.copy()
     rows, cols = BED_CONFIG["grid_rows"], BED_CONFIG["grid_cols"]
     H, W = disp.shape[:2]
@@ -150,9 +205,6 @@ def gambar_snapshot(warped, zona):
             cv2.putText(disp, f"{z['coverage']:.0f}%", (x1 + 4, y1 + 18),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1)
     disp = cv2.addWeighted(disp, 0.75, overlay, 0.25, 0)
-    cov = float(np.mean([v["coverage"] for v in zona.values()]))
-    kun = float(np.mean([v["pct_kuning"] for v in zona.values()]))
-    cok = float(np.mean([v["pct_coklat"] for v in zona.values()]))
     cv2.putText(disp, f"Cov:{cov:.0f}% Kun:{kun:.1f}% Cok:{cok:.1f}%",
                 (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (100, 255, 150), 2)
     cv2.putText(disp, datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -217,10 +269,44 @@ def siklus(cfg, smoother):
     payload, did = buat_payload(cfg, hasil, suhu)
     outbox = BASE / cfg["outbox_dir"]
     outbox.mkdir(parents=True, exist_ok=True)
-    snap_annotated = gambar_snapshot(hasil["canvas"], hasil["zona"])
+    snap_annotated = gambar_snapshot(
+        hasil["canvas"],
+        hasil["zona"],
+        frame_norm=hasil.get("frame_norm"),
+        pts=hasil.get("pts"),
+        psi=payload["fuzzy_input"].get("psi"),
+    )
     cv2.imwrite(str(outbox / f"{did}.jpg"), snap_annotated)
     (outbox / f"{did}.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Simpan foto hasil proses ke web server lokal (galeri 1 jam + latest_snapshot)
+    try:
+        import base64
+        import urllib.request
+        ok_jpg, buf_jpg = cv2.imencode(".jpg", snap_annotated, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        if ok_jpg:
+            body = json.dumps({
+                "filename": f"{did}.jpg",
+                "image_base64": base64.b64encode(buf_jpg.tobytes()).decode("ascii"),
+                "meta": {
+                    "timestamp": payload["timestamp"],
+                    "zona_siap_panen": payload["zona_siap_panen"],
+                    "psi": payload["fuzzy_input"].get("psi"),
+                    "coverage": payload["coverage_rata"],
+                    "source": "auto_1h",
+                },
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "http://127.0.0.1:8080/api/aquaponik/captures",
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3):
+                pass
+    except Exception as _e_web:
+        print(f"[WARN] Gagal simpan foto ke web: {_e_web}")
 
     # Rekam frame harian terbaik & kelola retensi siklus (FIFO maks 3 siklus)
     if _tracker is not None:
