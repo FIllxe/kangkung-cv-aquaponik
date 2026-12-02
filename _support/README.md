@@ -8,13 +8,14 @@ Folder ini mengelompokkan seluruh berkas draf, materi bimbingan, dan skrip otoma
 
 ```
 _support/
-├── drafts/       # Draf proposal (DOCX/PDF), materi bimbingan, draf PPT sempro, SK pembimbing
-├── scripts/      # Skrip pembantu pembuat draf proposal, diagram bimbingan, dan utilitas penunjang
+├── images/       # Gambar diagram blok, flowchart, skema kamera, render 3D, QR code, foto lapangan
+├── drafts/       # Cadangan/draf awal proposal (DOCX/PDF), materi bimbingan, draf PPT sempro, SK pembimbing
+├── scripts/      # Skrip pembantu pembuat/revisi draf proposal, diagram bimbingan, dan utilitas penunjang
 └── README.md     # Penjelasan direktori pendukung
 ```
 
 ### 1. `drafts/`
-Berisi berkas dokumen non-produksi yang digunakan selama proses bimbingan dan penyusunan proposal:
+Berisi berkas dokumen cadangan/arsip non-produksi (proposal final `PROPOSAL_PROTOTIPE_FELIX_ENRIQUE_2305110019.docx` dan `Draft.docx` berada di [`../docs/`](../docs/)):
 - Draf proposal Bab 1–3 (`DRAFT_PROPOSAL_...docx`, template proposal `kirim felix.docx`)
 - Draf proposal final mahasiswa (`PROPOSAL_PROTOTIPE_FELIX_ENRIQUE_...docx`)
 - Draf slide seminar proposal awal (`DRAFT_PPT_SEMPRO_...pptx`, `PRESENTASI_PROTOTIPE_FELIX.pptx`)

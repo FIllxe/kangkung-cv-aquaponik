@@ -8,6 +8,7 @@ Peta dokumen proyek Computer Vision Kangkung Aquaponik.
 
 | Dokumen | Jenis | Isi Ringkas |
 |---|---|---|
+| [`PROPOSAL_PROTOTIPE_FELIX_ENRIQUE_2305110019.docx`](PROPOSAL_PROTOTIPE_FELIX_ENRIQUE_2305110019.docx) | **Proposal Utama** | Naskah proposal prototipe hasil revisi terbaru ([`Draft.docx`](Draft.docx) sebagai salinan sinkron) |
 | [`MANUAL_KALKULASI_FORMULATIF.md`](MANUAL_KALKULASI_FORMULATIF.md) | **Rujukan Matematis** | Penurunan matematis lengkap 8 pilar (Homografi, Shoelace, WB, ExG, Adaptive HSV, Morfologi, Skor Panen, PSI, Fuzzy) + tautan kode sumber & verifikasi numerik ($\Delta = 0$) |
 | [`PRESENTASI_FORMULATIF_KALKULATIF_MINIMALIS.pptx`](PRESENTASI_FORMULATIF_KALKULATIF_MINIMALIS.pptx) | **Slide Resmi** | Slide presentasi 32 slide paritas perhitungan manual vs kode |
 | [`SKEMA_FIREBASE_BED_READINGS.md`](SKEMA_FIREBASE_BED_READINGS.md) | Kontrak Data | Skema `bed_readings` v1.0: field, tipe, ID dokumen, batas ukuran, dan contoh payload untuk dashboard |
@@ -20,9 +21,10 @@ Peta dokumen proyek Computer Vision Kangkung Aquaponik.
 
 ---
 
-## 📂 Berkas Pendukung & Draf Proposal (`_support/`)
+## 📂 Berkas Pendukung & Aset Gambar (`_support/`)
 
-Seluruh draf proposal, draf slide seminar, lembar bimbingan, dan skrip otomasi penunjang telah dipisahkan ke dalam folder [`../_support/`](../_support/):
+Seluruh aset gambar/diagram, draf lama, berkas cadangan, materi bimbingan, dan skrip otomasi penunjang berada di folder [`../_support/`](../_support/):
 
-- **[`../_support/drafts/`](../_support/drafts/)**: Berkas DOCX proposal, draf presentasi awal, surat keputusan pembimbing, dan berkas bimbingan dosen.
-- **[`../_support/scripts/`](../_support/scripts/)**: Skrip pembantu pembuat draf proposal, utilitas rendering visual 3D, dan skrip formatting laporan.
+- **[`../_support/images/`](../_support/images/)**: Gambar diagram blok, flowchart, skema kamera, render 3D CAD, QR code, dan foto situasi lapangan.
+- **[`../_support/drafts/`](../_support/drafts/)**: Draf awal/cadangan proposal, draf presentasi awal, surat keputusan pembimbing, dan berkas bimbingan dosen.
+- **[`../_support/scripts/`](../_support/scripts/)**: Skrip pembantu pembuat/revisi draf proposal, utilitas rendering visual 3D, dan skrip formatting laporan.

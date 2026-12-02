@@ -280,8 +280,12 @@ def build_presentation(output_path):
 
     qr_repo_path = DOCS_DIR / "qr_github_repo.png"
     if not qr_repo_path.exists():
+        qr_repo_path = ROOT / "_support" / "images" / "qr_github_repo.png"
+    if not qr_repo_path.exists():
         qr_repo_path = SNAP_DIR / "qr_github_repo.png"
     qr_doc_path = DOCS_DIR / "qr_manual_doc.png"
+    if not qr_doc_path.exists():
+        qr_doc_path = ROOT / "_support" / "images" / "qr_manual_doc.png"
     if not qr_doc_path.exists():
         qr_doc_path = SNAP_DIR / "qr_manual_doc.png"
 

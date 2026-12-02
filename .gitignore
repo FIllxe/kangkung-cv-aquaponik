@@ -24,6 +24,7 @@ videos/
 *.png
 # Aset gambar kecil yang memang bagian dari dokumen proposal/presentasi
 !docs/*.png
+!_support/images/*.png
 # Aset verifikasi tutup box pasangan (bukan hasil build OpenSCAD)
 !hardware/files/*.png
 
@@ -50,3 +51,4 @@ Thumbs.db
 # Kode .scad & params.scad JANGAN diabaikan; hanya hasil build yang diabaikan.
 hardware/stl/
 hardware/renders/
+esp32/build/
