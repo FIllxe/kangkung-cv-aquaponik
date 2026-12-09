@@ -78,8 +78,10 @@ class GrowthTracker:
         self.save_data()
 
     def save_data(self):
-        """Simpan data ke JSON dengan format rapi."""
-        self.meta_file.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
+        """Simpan data ke JSON dengan format rapi (atomik: tulis .tmp lalu ganti)."""
+        tmp = self.meta_file.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, self.meta_file)
 
     def get_active_cycle_id(self):
         """Ambil ID siklus yang saat ini sedang aktif."""
@@ -129,6 +131,10 @@ class GrowthTracker:
         """Dipanggil setiap kali kamera menghasilkan snapshot dan payload baru.
         Mengecek apakah frame ini merupakan frame terbaik untuk hari ini.
         """
+        # Muat ulang dari disk: dasbor (server.py) dapat mengedit/menghapus
+        # item galeri; tanpa ini salinan di memori menimpa perubahan tersebut.
+        self._load_or_init_data()
+
         now = datetime.now()
         today_str = now.strftime("%Y-%m-%d")
         cycle_id = self.get_active_cycle_id()
@@ -227,6 +233,12 @@ class GrowthTracker:
             if existing_day_idx is None:
                 days_list.append(day_entry)
             else:
+                lama = days_list[existing_day_idx]
+                if lama.get("diedit"):
+                    # Pertahankan suntingan manual operator (fase & catatan).
+                    for k in ("fase", "catatan", "diedit", "diedit_pada"):
+                        if k in lama:
+                            day_entry[k] = lama[k]
                 days_list[existing_day_idx] = day_entry
 
             # Urutkan days berdasarkan hari ke-N

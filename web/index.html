@@ -1,546 +1,626 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MONITORING KANGKUNG LIVE • Capstone Akuaponik Eco Farm UNNES</title>
-  <meta name="description" content="Dashboard live monitoring kesiapan panen kangkung 24-zona planar HSV, analisis spektrum PSI, dan kurva pertumbuhan multi-siklus di Eco Farm UNNES.">
-  <link rel="icon" type="image/png" href="./logo-aquaponik.png?v=3">
-  <link rel="stylesheet" href="./monitoring.css?v=4.0">
-</head>
-<body class="monitoring-body">
-
-  <!-- ====================================================
-       TOPBAR HEADER BAR (STYLE KONSISTEN DENGAN WEB AQUAPONIK)
-       ==================================================== -->
-  <header class="dash-header">
-    <div class="dash-brand">
-      <a href="./index.html" class="dash-brand" title="Kembali ke Halaman Utama">
-        <div class="dash-brand-icon">
-          <img src="./logo-aquaponik.png?v=3" alt="Logo Capstone Aquaponik" width="34" height="34">
-        </div>
-        <div class="dash-brand-info">
-          <strong>MONITORING KANGKUNG LIVE</strong>
-          <small id="deviceLine">Eco Farm UNNES • Node Raspberry Pi 4 Vision</small>
-        </div>
-      </a>
-    </div>
-
-    <!-- LIVE STATUS STRIP -->
-    <div class="dash-status-strip">
-      <div class="status-pill status-online" title="Subsistem Computer Vision RPi 4">
-        <span class="status-dot"></span>
-        <span>RPi 4 Vision: <strong>Aktif</strong></span>
-      </div>
-      <div class="status-pill status-sync" title="Koneksi Firestore">
-        <span class="status-dot"></span>
-        <span>Firestore: <strong>Tersambung</strong></span>
-      </div>
-      <span id="connBadge" class="badge badge-wait">MENUNGGU</span>
-      <span id="lastUpdate" class="muted" style="font-size: 0.8rem;">—</span>
-      <button id="demoBtn" class="btn-pill-subtle" type="button" style="padding: 3px 10px; font-size: 11px;">Mode Demo</button>
-    </div>
-
-    <!-- HEADER RIGHT NAVIGATION BUTTONS -->
-    <div class="dash-header-right">
-      <span class="live-clock" id="live-clock">--:--:-- WIB</span>
-      <a href="./index.html" class="btn-pill-subtle" title="Kembali ke Beranda Utama">
-        <span>Beranda</span>
-      </a>
-      <a href="./simulasi.html" class="btn-pill-subtle" title="Buka Simulasi 3D Digital Twin">
-        <span>Simulator 3D</span>
-      </a>
-      <a href="./dashboard.html" class="btn-pill-primary" title="Buka Dashboard Pengelola Mutu Air Sugeno">
-        <span>Dashboard Pengelola</span>
-      </a>
-    </div>
-  </header>
-
-  <!-- PROTOCOL WARNING IF OPENED DIRECTLY VIA FILE:// -->
-  <script>
-    if (window.location.protocol === 'file:') {
-      window.addEventListener('DOMContentLoaded', () => {
-        const n = document.getElementById('notice');
-        if (n) {
-          n.classList.remove('hidden');
-          n.style.display = 'block';
-          n.style.background = '#dc2626';
-          n.style.color = '#fff';
-          n.style.padding = '12px 18px';
-          n.style.borderRadius = '10px';
-          n.innerHTML = '<strong>PERHATIAN:</strong> Halaman dibuka lewat protokol <code>file://</code> sehingga browser memblokir modul Firebase dan Three.js. Silakan buka lewat server lokal: <a href="http://localhost:8080/monitoring.html" style="color:#a7f3d0;text-decoration:underline;font-weight:bold;">http://localhost:8080/monitoring.html</a>';
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#105157">
+    <title>CAPSTONE AQUAPONIK — Otomasi Mutu Air Sugeno & Monitoring Panen HSV</title>
+    <meta name="description" content="Platform rekayasa cerdas terpadu Teknik Komputer FT UNNES: Kendali Mutu Air Fuzzy Logic Sugeno Orde Nol & Monitoring Kesiapan Panen Tanaman Computer Vision HSV 24-Zona di Eco Farm UNNES.">
+    <link rel="icon" type="image/png" href="./logo-aquaponik.png?v=3">
+    <link rel="stylesheet" href="./src/landing.css?v=4.4">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+          "three/": "/node_modules/three/"
         }
-      });
-    }
-  </script>
-
-  <!-- VIEW SWITCHER PILL TABS -->
-  <div class="app-nav-container">
-    <nav class="app-nav" aria-label="Navigasi Tampilan Monitoring">
-      <button class="nav-btn active" data-view="dashboard">
-        <span>Ringkasan Dashboard</span>
-      </button>
-      <button class="nav-btn" data-view="live">
-        <span>Peta 24-Zona &amp; Analisis Live</span>
-      </button>
-      <button class="nav-btn" data-view="growth">
-        <span>Siklus Pertumbuhan (30 Hari)</span>
-      </button>
-    </nav>
-  </div>
-
-  <main>
-    <p id="notice" class="notice hidden" role="status"></p>
+      }
+    </script>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 
     <!-- ====================================================
-         VIEW 1: RINGKASAN DASHBOARD
+         TOP NAVIGATION BAR (TREECARD FLOATING DEEP TEAL CAPSULE)
          ==================================================== -->
-    <section id="view-dashboard" class="view active">
-      <!-- 4 RINGKASAN KPI CARDS -->
-      <section class="cards" aria-label="Ringkasan Sistem">
-        <article class="card stat">
-          <h2>Status Sistem</h2>
-          <p class="stat-value"><span id="sysStatus" style="color: var(--green-bright);">–</span></p>
-          <p class="muted" id="sysNote">menunggu data…</p>
-        </article>
-        <article class="card stat">
-          <h2>Zona Siap Panen</h2>
-          <p class="stat-value"><span id="dashZonaSiap">–</span><span class="unit">/ 24</span></p>
-          <p class="muted" id="dashPersenSiap">–% dari total zona</p>
-        </article>
-        <article class="card stat">
-          <h2>Indeks Stres (PSI)</h2>
-          <p class="stat-value"><span id="dashPSI">–</span><span class="unit">/ 100</span></p>
-          <p class="muted">makin tinggi = makin stres</p>
-        </article>
-        <article class="card stat">
-          <h2>Suhu Raspberry Pi</h2>
-          <p class="stat-value"><span id="dashSuhu">–</span><span class="unit">°C</span></p>
-          <p class="muted" id="dashSuhuNote">ambang aman 75 °C</p>
-        </article>
-      </section>
+    <header class="site-header" id="navbar">
+        <div class="container">
+            <div class="nav-pill">
+                <a class="brand" href="#overview" aria-label="CAPSTONE AQUAPONIK">
+                    <div class="brand-glyph" aria-hidden="true">
+                        <img src="./logo-aquaponik.png?v=3" alt="Logo Capstone Aquaponik" width="34" height="34" style="object-fit: contain;">
+                    </div>
+                    <div class="brand-text">
+                        <strong>CAPSTONE AQUAPONIK</strong>
+                        <small>Teknik Komputer FT UNNES 2026</small>
+                    </div>
+                </a>
 
-      <!-- GRID 2: SNAPSHOT & DISTRIBUSI -->
-      <section class="grid-2">
-        <article class="card">
-          <div class="card-header-flex">
-            <h2>Snapshot Kamera Terakhir</h2>
-            <div class="camera-switch-panel">
-              <button id="dashBtnMonitor" class="switch-btn active" type="button" title="Mode Monitoring AI & Analisis Kangkung">
-                <span class="dot-status dot-green"></span> Monitoring (AI)
-              </button>
-              <button id="dashBtnStream" class="switch-btn" type="button" title="Beralih ke Live Video Kamera">
-                <span class="dot-status dot-amber"></span> Live Video
-              </button>
-              <button id="dashBtnCamSettings" class="btn-icon-setting" type="button" title="Pengaturan IP Kamera (WiFi / Tailscale)">Setup IP</button>
+                <nav class="nav-links" id="nav-menu" aria-label="Navigasi Utama">
+                    <a class="nav-link active" href="#overview">Beranda</a>
+                    <a class="nav-link" href="#model-3d">Model 3D</a>
+                    <a class="nav-link" href="#arsitektur">Arsitektur</a>
+                    <a class="nav-link" href="#riset">Riset</a>
+                    <a class="nav-link" href="#tim">Tim Peneliti</a>
+                    <a class="nav-link nav-link-dashboard" href="./dashboard.html" title="Dashboard Khusus Pengelola Eco Farm (Akses Dilindungi Sandi)">
+                        <span>Dashboard</span>
+                    </a>
+                    <div class="mobile-cta-wrap">
+                        <a href="./dashboard.html" class="btn-leaf mobile-cta-btn" style="background-color: #105157; margin-bottom: 8px;">
+                            <span>Dashboard Pengelola</span>
+                        </a>
+                        <a href="./simulasi.html" class="btn-leaf mobile-cta-btn">
+                            <span>Simulator Digital Twin</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 17 17 7M7 7h10v10"/>
+                            </svg>
+                        </a>
+                    </div>
+                </nav>
+
+                <div class="nav-actions">
+                    <a href="./simulasi.html" class="btn-leaf" title="Buka Simulasi Interaktif 3D Digital Twin">
+                        <span>Simulator Digital Twin</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 17 17 7M7 7h10v10"/>
+                        </svg>
+                    </a>
+                </div>
+
+                <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Buka Menu Navigasi" aria-expanded="false" aria-controls="nav-menu">
+                    <span class="hamburger-bar"></span>
+                    <span class="hamburger-bar"></span>
+                    <span class="hamburger-bar"></span>
+                </button>
             </div>
-          </div>
+        </div>
+    </header>
 
-          <div id="dashStreamBadge" class="stream-timer-badge hidden">
-            <span class="status-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;"></span> LIVE STREAM
-            <span id="dashStreamTimer" class="stream-timer-countdown">05:00</span>
-            <button id="dashBtnStopStream" class="btn-stop-sm" type="button" title="Kembali ke monitoring">Stop</button>
-          </div>
+    <main id="main-content">
+        <!-- ====================================================
+             HERO SECTION: CALM CINEMATIC ATMOSPHERE OVERLAY
+             Focused on Headline, 1-Sentence Summary, and 2 Clear Actions
+             ==================================================== -->
+        <section class="hero-leaves" id="overview" aria-labelledby="hero-title">
+            <div class="container">
+                <div class="hero-content">
+                    <h1 class="hero-title" id="hero-title">
+                        Otomasi Mutu Air &amp;<br>
+                        Visi Panen <span class="text-accent-green">Kanopi Presisi.</span>
+                    </h1>
 
-          <figure class="snap-wrap" id="dashMediaWrap">
-            <img id="dashSnapshot" class="snapshot" src="latest_snapshot.jpg" alt="Snapshot bed kangkung">
-            <img id="dashLiveStream" class="snapshot hidden" alt="Live Stream Kamera">
-            <div id="dashStreamOverlay" class="stream-overlay hidden">
-              <div class="stream-spinner"></div>
-              <p>Menghubungkan ke live stream kamera...</p>
+                    <p class="hero-desc">
+                        Platform cerdas untuk menjaga mutu air kolam dan memantau kesehatan tanaman di Eco Farm UNNES.
+                    </p>
+
+                    <div class="hero-btn-row">
+                        <a class="btn-leaf" href="./simulasi.html" title="Buka Simulasi Interaktif Digital Twin Akuaponik">
+                            <span>Buka Simulator Digital Twin</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 17 17 7M7 7h10v10"/>
+                            </svg>
+                        </a>
+                        <a class="btn-glass" href="#model-3d" title="Inspeksi Mekatronika 3D CAD">
+                            <span>Inspeksi Model 3D</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                                <line x1="12" y1="22.08" x2="12" y2="12"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- HERO LIVE SENSOR QUICK-TICKER (3 FOCUSED METRICS) -->
+                <div class="hero-ticker-row">
+                    <div class="ticker-item">
+                        <div class="ticker-icon" style="font-size:13px;font-weight:800;color:var(--tree-teal);">pH</div>
+                        <div class="ticker-content">
+                            <small>DERAJAT KEASAMAN</small>
+                            <strong>6.80 pH</strong>
+                            <span class="ticker-tag">Optimal Kolam Nila</span>
+                        </div>
+                    </div>
+                    <div class="ticker-item">
+                        <div class="ticker-icon" style="font-size:13px;font-weight:800;color:var(--tree-teal);">NTU</div>
+                        <div class="ticker-content">
+                            <small>KEKERUHAN SEN0189</small>
+                            <strong>6.5 NTU</strong>
+                            <span class="ticker-tag">Jernih &amp; Terawat</span>
+                        </div>
+                    </div>
+                    <div class="ticker-item">
+                        <div class="ticker-icon" style="font-size:13px;font-weight:800;color:var(--tree-teal);">HSV</div>
+                        <div class="ticker-content">
+                            <small>KANOPI TANAMAN</small>
+                            <strong>24 Zona HSV</strong>
+                            <span class="ticker-tag">Grid 4×6 Planar</span>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <figcaption id="dashSnapshotNote" class="muted" style="padding: 8px 12px; font-size: 0.8rem; background: #050d0c;">Snapshot bed kangkung.</figcaption>
-          </figure>
-        </article>
+        </section>
 
-        <article class="card">
-          <h2>Distribusi Status 24 Zona</h2>
-          <div id="dashDistStatus" class="dist"></div>
-          <div id="dashLegendStatus" class="legend"></div>
-          
-          <h2 style="margin-top: 1.5rem;">Distribusi Kesehatan Daun</h2>
-          <div id="dashDistKes" class="dist"></div>
-          <div id="dashLegendKes" class="legend"></div>
-        </article>
-      </section>
+        <!-- ====================================================
+             SECTION 1: DEDICATED 3D CAD MODEL SECTION (EXPANSIVE VIEWPORT)
+             Placed in its own dedicated, full-width section
+             ==================================================== -->
+        <section class="model3d-section" id="model-3d" aria-labelledby="model3d-title">
+            <div class="container">
+                <div class="section-head">
+                    <span class="eyebrow-chip">01 / MEKATRONIKA 3D CAD</span>
+                    <h2 id="model3d-title">Inspeksi Interaktif Model 3D Presisi</h2>
+                    <p>Putar 360° tanpa batasan, perbesar, dan amati seluruh rancangan mekatronika instalasi kolam terpadu, kotak kontroler IP65, serta dudukan kamera secara leluasa dari segala sudut.</p>
+                </div>
 
-      <!-- REKOMENDASI & INPUT FUZZY -->
-      <article class="card" style="margin-bottom: 16px;">
-        <h2>Rekomendasi Agronomi &amp; Parameter Fuzzy Solenoid/Pompa</h2>
-        <p id="dashRekomen" class="reko">—</p>
-        <div id="dashFuzzy" class="chips"></div>
-      </article>
-    </section>
+                <div class="model3d-stage">
+                    <div class="stage-header">
+                        <div class="stage-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                                <line x1="12" y1="22.08" x2="12" y2="12"/>
+                            </svg>
+                            <span>CAD 3D Viewport</span>
+                        </div>
+
+                        <div class="stage-tabs" role="tablist">
+                            <button type="button" class="stage-tab active" id="tab-model-kolam" role="tab" aria-selected="true">Kolam D=2m &amp; Tanaman</button>
+                            <button type="button" class="stage-tab" id="tab-model-box-komponen" role="tab" aria-selected="false">Box IP65 Kontroler</button>
+                            <button type="button" class="stage-tab" id="tab-model-box-kamera" role="tab" aria-selected="false">Rakitan Kamera Pi Vision</button>
+                        </div>
+                    </div>
+
+                    <div class="stage-canvas-wrap">
+                        <div id="showcase-canvas-target" class="stage-canvas-target"></div>
+
+                        <div id="showcase-loading" class="showcase-loading">
+                            <div class="showcase-spinner"></div>
+                            <span id="showcase-loading-text">Menyiapkan Model 3D CAD...</span>
+                        </div>
+                        
+                        <div class="hud-chip-top">
+                            <span>VOL: ~2.199 L · H: 70 CM</span>
+                        </div>
+
+                        <div class="stage-tools">
+                            <button type="button" id="btn-reset-cam" class="tool-chip" title="Reset Pandangan Kamera">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                                    <path d="M3 3v5h5"/>
+                                </svg>
+                                <span>Reset</span>
+                            </button>
+                            <button type="button" id="btn-auto-rotate" class="tool-chip" title="Putar Otomatis 360°">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                                </svg>
+                                <span>Auto Putar</span>
+                            </button>
+                            <button type="button" id="btn-download-hd" class="tool-chip" title="Unduh Tangkapan Layar HD">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                                </svg>
+                                <span>Unduh HD</span>
+                            </button>
+                            <button type="button" id="btn-toggle-bg" class="tool-chip" title="Ganti Mode Latar (Terang / Gelap)">
+                                <span id="bg-icon" style="font-size:12px;font-weight:700;">Tema</span>
+                                <span id="bg-text">Latar Gelap</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="stage-footer">
+                        <strong id="showcase-model-title">Kolam Akuaponik Terpadu (D = 2.0 m &amp; Meja Bak Tanaman)</strong>
+                        <p id="showcase-model-desc">Instalasi kolam bulat terpal kawat anyaman berdiameter 2,0 meter dengan meja growbed tanaman di Eco Farm UNNES. Dilengkapi ikan Nila &amp; Koi hidup yang berenang dinamis.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================================
+             SECTION 2: BENTO GRID MEKATRONIKA (WATER vs VISION)
+             ==================================================== -->
+        <section class="bento-section" id="arsitektur" aria-labelledby="bento-title">
+            <div class="container">
+                <div class="section-head">
+                    <span class="eyebrow-chip">02 / ARSITEKTUR REKAYASA SISTEM</span>
+                    <h2 id="bento-title">Dua Pilar Rekayasa. Satu Ekosistem Terpadu.</h2>
+                    <p>Integrasi kendali kualitas air kolam berbasis mikrokontroler ESP32 dan pemetaan kesehatan kanopi tanaman berbasis Computer Vision Raspberry Pi 4B.</p>
+                </div>
+
+                <div class="bento-grid">
+                    <!-- BENTO 1: MUTU AIR & FUZZY SUGENO (RAFLY) -->
+                    <article class="bento-card bento-card-water" id="card-air">
+                        <div class="card-badge-row">
+                            <span class="pill-researcher">Pilar 01 · Rekayasa Mutu Air</span>
+                            <span style="font-family: var(--font-mono); font-size: 11.5px; color: var(--green-hover); font-weight: 600;">ESP32 DevKit V1</span>
+                        </div>
+
+                        <h3>Sistem Kendali Mutu Air &amp; Logika Fuzzy Sugeno Orde Nol</h3>
+                        <p>Instrumentasi sensor presisi mengukur parameter derajat keasaman (pH), kekeruhan air (turbidity NTU), ketinggian kolam, dan suhu air secara berkelanjutan. Inferensi Sugeno dengan 27 aturan menentukan persentase pengurasan (z = 0%, 25%, 50%) via Solenoid Valve OUT 12V NC dan pengisian kembali air bersih via Solenoid IN.</p>
+
+                        <!-- FLOW DIAGRAM -->
+                        <div class="flow-diagram">
+                            <div class="flow-title">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                                </svg>
+                                <span>Alur Sinyal &amp; Eksekusi Aktuator</span>
+                            </div>
+                            <div class="flow-nodes">
+                                <div class="flow-node">
+                                    <strong>Sensor Analog</strong>
+                                    <small>pH + SEN0189 + HC-SR04</small>
+                                </div>
+                                <span class="flow-arrow">&rarr;</span>
+                                <div class="flow-node">
+                                    <strong>ESP32 MCU</strong>
+                                    <small>ADC 12-Bit Kalibrasi</small>
+                                </div>
+                                <span class="flow-arrow">&rarr;</span>
+                                <div class="flow-node">
+                                    <strong>27 Aturan Sugeno</strong>
+                                    <small>Bobot Rata-rata z*</small>
+                                </div>
+                                <span class="flow-arrow">&rarr;</span>
+                                <div class="flow-node">
+                                    <strong>Solenoid 12V</strong>
+                                    <small>Katup OUT &amp; Katup IN</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SAFETY INTERLOCK -->
+                        <div class="interlock-box">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            </svg>
+                            <div>
+                                <strong>Fitur Keselamatan Interlock:</strong> Penundaan kuras saat sensor hujan mendeteksi presipitasi, proteksi pengurasan darurat saat air meluap (h &gt; 95 cm), dan pencegahan dry-run pompa sirkulasi.
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 18px; font-size: 12px; color: var(--text-muted);">
+                            Peneliti Penanggung Jawab: <strong style="color: var(--text-heading);">Rafly Akbar Anggara (NIM 2305110006)</strong>
+                        </div>
+                    </article>
+
+                    <!-- BENTO 2: CANOPY VISION & 24 ZONES (FELIX) -->
+                    <article class="bento-card bento-card-vision" id="card-vision">
+                        <div class="card-badge-row">
+                            <span class="pill-researcher">Pilar 02 · Computer Vision</span>
+                            <span style="font-family: var(--font-mono); font-size: 11.5px; color: var(--green-hover); font-weight: 600;">Raspberry Pi 4B</span>
+                        </div>
+
+                        <h3>Monitoring Kanopi Tanaman &amp; Segmentasi HSV 24-Zona</h3>
+                        <p>Kamera CSI IR 5MP ov5647 top-down pada elevasi 2,5 m menghasilkan citra planar terhomografi 1200×660 piksel yang dibagi menjadi grid tetap 4×6 (24 zona). Faktor adaptasi pencahayaan f mengoreksi ambang HSV terhadap variasi siang dan sore.</p>
+
+                        <!-- INTERACTIVE 4x6 GRID PREVIEW -->
+                        <div class="canopy-grid-interactive">
+                            <div class="grid-label-row">
+                                <span>Peta 24 Zona Kanopi (Klik untuk Inspeksi)</span>
+                                <span style="color: var(--green-hover); font-weight: 600;">Kamera Top-Down CSI 5MP</span>
+                            </div>
+                            <div class="canopy-tiles-4x6" id="canopy-tiles-container">
+                                <!-- 24 dynamic tiles injected by JS -->
+                            </div>
+                        </div>
+
+                        <!-- LIVE INSPECTION PANEL -->
+                        <div class="canopy-inspect-panel" id="canopy-inspect-box">
+                            <div>Zona Aktif: <strong id="inspect-zone-id">Z-07</strong> (<span id="inspect-zone-status">Siap Panen</span>)</div>
+                            <div>PSI: <strong id="inspect-zone-psi">8.4%</strong> | Tutupan: <strong id="inspect-zone-cov">94%</strong></div>
+                        </div>
+
+                        <div style="margin-top: 18px; font-size: 12px; color: var(--text-muted);">
+                            Peneliti Penanggung Jawab: <strong style="color: var(--text-heading);">Felix Enrique (NIM 2305110019)</strong>
+                        </div>
+                    </article>
+
+                    <!-- BENTO 3: HARDWARE PHYSICAL SPECS (ECO FARM UNNES) -->
+                    <article class="bento-card bento-card-hardware">
+                        <span class="eyebrow-chip">SPESIFIKASI FISIK INSTALASI</span>
+                        <h3 style="font-size: 20px;">Dimensi Fisik &amp; Spesifikasi Mekatronika di Eco Farm UNNES</h3>
+
+                        <div class="hardware-cols">
+                            <div class="hardware-col">
+                                <span>KOLAM BUDIDAYA</span>
+                                <strong>D = 2.0 m · H = 1.1 m</strong>
+                                <p>Volume efektif ~2.200 Liter, kolam terpal bulat kawat anyaman wiremesh kokoh di depan Rumah Maggot BSF.</p>
+                            </div>
+                            <div class="hardware-col">
+                                <span>MEJA KANOPI TANAMAN</span>
+                                <strong>2.0 m × 1.1 m Growbed</strong>
+                                <p>Sistem pasang-surut / DFT akuaponik dengan media netpot tanaman menerima air kaya nitrat dari kolam.</p>
+                            </div>
+                            <div class="hardware-col">
+                                <span>RANGKA BRACKET KAMERA</span>
+                                <strong>Hollow Besi 40×40 mm</strong>
+                                <p>Dudukan top-down elevasi 2,5 meter tahan getaran angin, housing 3D PETG kedap air dengan kabel CSI ribbon 15-pin.</p>
+                            </div>
+                            <div class="hardware-col">
+                                <span>PANEL KONTROLER IP65</span>
+                                <strong>Enclosure Tahan Cuaca</strong>
+                                <p>Terminal gland PG9, buck converter LM2596 (12V ke 5V), modul relay 4-channel, ESP32, dan LCD display I2C.</p>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================================
+             SECTION 3: DIGITAL TWIN SIMULATOR GATEWAY
+             ==================================================== -->
+        <section class="simulator-gateway" id="simulasi-portal" aria-labelledby="gateway-title">
+            <div class="container">
+                <div class="gateway-banner">
+                    <div class="gateway-copy">
+                        <span class="eyebrow-chip">03 / SIMULASI 3D DIGITAL TWIN</span>
+                        <h2 id="gateway-title">Uji Sistem di Simulator Digital Twin Interaktif.</h2>
+                        <p>
+                            Rasakan pengalaman mengoperasikan kolam akuaponik secara langsung dalam simulasi 3D real-time. Dilengkapi model 3D Three.js kolam akuaponik, ikan Nila &amp; Koi yang berenang dinamis, simulasi cuaca hujan, uji polusi pakan berlebih, serta katup solenoid IN/OUT interaktif.
+                        </p>
+
+                        <div class="feature-pill-list">
+                            <span class="feat-pill">Dinamika Level Air Real-Time</span>
+                            <span class="feat-pill">Simulasi Ikan Nila &amp; Koi</span>
+                            <span class="feat-pill">Saklar Cuaca Hujan &amp; Interlock</span>
+                            <span class="feat-pill">Uji Pakan Berlebih (Overfeeding)</span>
+                            <span class="feat-pill">Mode Kuras Penuh Maintenance</span>
+                        </div>
+
+                        <a href="./simulasi.html" class="btn-leaf" style="font-size: 14px; padding: 12px 26px;">
+                            <span>Luncurkan Simulator Digital Twin 3D</span>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 17 17 7M7 7h10v10"/>
+                            </svg>
+                        </a>
+                    </div>
+
+                    <!-- PREVIEW LIVE BOX -->
+                    <div class="gateway-preview">
+                        <div class="preview-monitor-head">
+                            <span>TELEMETRI REAL-TIME KOLAM</span>
+                            <span class="live-indicator"><span class="status-dot" style="background:#22c55e;display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;"></span>LIVE SIM</span>
+                        </div>
+
+                        <div class="preview-grid-metrics">
+                            <div class="prev-metric">
+                                <small>DERAJAT KEASAMAN</small>
+                                <strong>6.80 pH</strong>
+                            </div>
+                            <div class="prev-metric">
+                                <small>KEKERUHAN AIR</small>
+                                <strong>6.5 NTU</strong>
+                            </div>
+                            <div class="prev-metric">
+                                <small>PLANT STRESS INDEX</small>
+                                <strong>12.5%</strong>
+                            </div>
+                            <div class="prev-metric">
+                                <small>KETINGGIAN AIR</small>
+                                <strong>70.0 cm</strong>
+                            </div>
+                        </div>
+
+                        <div style="font-size: 12.5px; color: var(--text-body); background: var(--bg-surface-subtle); padding: 12px 14px; border-radius: 8px; border-left: 4px solid var(--green-primary); border: 1px solid var(--border-light); border-left-width: 4px;">
+                            Status: Normal Standby. Pompa sirkulasi aktif, katup kuras solenoid terisolasi aman.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================================
+             SECTION 4: RISALAH PROPOSAL ILMIAH (INTERACTIVE TABS)
+             ==================================================== -->
+        <section class="research-section" id="riset" aria-labelledby="research-title">
+            <div class="container">
+                <div class="section-head">
+                    <span class="eyebrow-chip">04 / METODOLOGI &amp; PROPOSAL TUGAS AKHIR</span>
+                    <h2 id="research-title">Dokumen Ilmiah &amp; Riset Dua Mahasiswa</h2>
+                    <p>Rincian teknis, rumusan masalah, algoritma inferensi, dan metode segmentasi dari dokumen proposal tugas akhir resmi.</p>
+                </div>
+
+                <div class="tab-nav-wrapper">
+                    <div class="tab-nav-pill" role="tablist">
+                        <button type="button" class="tab-trigger active" id="tab-btn-prop-rafly" role="tab" aria-selected="true">
+                            Mutu Air &amp; Fuzzy Sugeno (Rafly)
+                        </button>
+                        <button type="button" class="tab-trigger" id="tab-btn-prop-felix" role="tab" aria-selected="false">
+                            Computer Vision HSV Kanopi (Felix)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PANE 1: PROPOSAL RAFLY -->
+                <div class="proposal-pane" id="pane-prop-rafly">
+                    <span class="prop-badge">PROPOSAL TUGAS AKHIR · NIM 2305110006</span>
+                    <h3>SISTEM KENDALI KUALITAS AIR KOLAM MENGGUNAKAN LOGIKA FUZZY TAKAGI-SUGENO ORDE NOL BERBASIS MIKROKONTROLER ESP32 PADA BUDIDAYA AKUAPONIK</h3>
+                    <p>
+                        Penelitian ini merancang sistem kendali otomatis kualitas air kolam akuaponik di Eco Farm UNNES menggunakan mikrokontroler ESP32 DevKit V1. Parameter masukan mencakup derajat keasaman (pH Meter Analog Kit), kekeruhan air (Optical Turbidity SEN0189), dan suhu air (DS18B20). Sistem inferensi Fuzzy Takagi-Sugeno Orde Nol dengan 27 aturan menentukan persentase pengurasan air (z = 0%, 25%, 50%) via katup solenoid OUT 12V NC dan pengisian air bersih via katup solenoid IN, dilengkapi sistem pengaman interlock cuaca hujan dan pencegahan luapan air (h &gt; 95 cm).
+                    </p>
+
+                    <div class="prop-metrics-row">
+                        <div class="prop-metric-box">
+                            <small>Mikrokontroler Utama</small>
+                            <strong>ESP32 DevKit V1 30-Pin</strong>
+                        </div>
+                        <div class="prop-metric-box">
+                            <small>Algoritma Kontrol</small>
+                            <strong>Fuzzy Sugeno Orde Nol (27 Rules)</strong>
+                        </div>
+                        <div class="prop-metric-box">
+                            <small>Aktuator Pengurasan</small>
+                            <strong>Solenoid Valve 12V NC 3/4 Inch</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 2: PROPOSAL FELIX (HIDDEN INITIALLY) -->
+                <div class="proposal-pane" id="pane-prop-felix" style="display: none;">
+                    <span class="prop-badge">PROPOSAL TUGAS AKHIR · NIM 2305110019</span>
+                    <h3>PENGEMBANGAN SISTEM MONITORING KELAYAKAN PANEN PADA BUDIDAYA AKUAPONIK DENGAN TEKNIK SEGMENTASI WARNA HSV BERBASIS RASPBERRY PI 4B</h3>
+                    <p>
+                        Penelitian ini mengembangkan sistem visi komputer berbasis Raspberry Pi 4B dengan modul kamera CSI IR 5MP ov5647. Citra kanopi tanaman diekstraksi melalui deteksi kontur tepi Canny dan transformasi homografi planar ke resolusi 1200×660 piksel, lalu dipartisi ke dalam grid 4×6 (24 zona). Faktor adaptasi pencahayaan f menggeser ambang batas Saturation dan Value tanpa merusak Hue, diredam oleh filter temporal EMA (bobot 0,2), menghasilkan Plant Stress Index (PSI 0–100) yang tersinkronisasi ke basis data Firebase.
+                    </p>
+
+                    <div class="prop-metrics-row">
+                        <div class="prop-metric-box">
+                            <small>Komputer Papan Tunggal</small>
+                            <strong>Raspberry Pi 4 Model B (2 GB)</strong>
+                        </div>
+                        <div class="prop-metric-box">
+                            <small>Modul Kamera</small>
+                            <strong>CSI IR 5MP ov5647 Top-Down</strong>
+                        </div>
+                        <div class="prop-metric-box">
+                            <small>Resolusi Partisi Bed</small>
+                            <strong>1200×660 Planar (24 Zona)</strong>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 20px;">
+                        <a href="./dashboard.html" class="btn-leaf" title="Buka Dashboard Pengelola 24-Zona &amp; Siklus">
+                            <span>Buka Dashboard Pengelola (24-Zona &amp; Siklus)</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 17 17 7M7 7h10v10"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================================
+             SECTION 5: GALERI DOKUMENTASI ECO FARM UNNES
+             ==================================================== -->
+        <section class="gallery-section" id="galeri" aria-labelledby="gallery-title">
+            <div class="container">
+                <div class="section-head">
+                    <span class="eyebrow-chip">05 / DOKUMENTASI LAPANGAN ASLI</span>
+                    <h2 id="gallery-title">Instalasi Lapangan di Eco Farm UNNES</h2>
+                    <p>Dokumentasi fisik instalasi kolam bundar D=2m dan bak tanam tanaman yang menjadi subjek penelitian di Eco Farm Universitas Negeri Semarang, Kampus Sekaran.</p>
+                </div>
+
+                <div class="gallery-grid">
+                    <article class="gallery-card">
+                        <div class="gallery-photo-wrap">
+                            <span class="photo-tag">KOLAM BUDIDAYA &amp; GROWBED</span>
+                            <img src="/gallery/lokasi_ecofarm_1.png" alt="Instalasi Kolam Bundar D=2m dan Meja Tanam Tanaman Eco Farm UNNES" loading="lazy">
+                        </div>
+                        <div class="gallery-caption">
+                            <h4>Kolam Bundar Terpal D = 2.0 m &amp; Meja Bak Tanaman</h4>
+                            <p>Kolam terpal bulat kawat anyaman berdiameter 2,0 meter dengan kedalaman 1,1 meter, menampung volume ~2.200 liter air terhubung dengan meja pasang-surut tanaman 2 m × 1,1 m.</p>
+                        </div>
+                    </article>
+
+                    <article class="gallery-card">
+                        <div class="gallery-photo-wrap">
+                            <span class="photo-tag">RANGKA GREENHOUSE &amp; ELEVASI</span>
+                            <img src="/gallery/lokasi_ecofarm_2.png" alt="Rangka Atap Greenhouse dan Pipa Distribusi Eco Farm UNNES" loading="lazy">
+                        </div>
+                        <div class="gallery-caption">
+                            <h4>Rangka Atap Greenhouse &amp; Dudukan Kamera CSI Top-Down</h4>
+                            <p>Struktur atap baja ringan Eco Farm UNNES tempat dudukan kamera CSI IR Raspberry Pi 4B menghadap tegak lurus (top-down) ke bed kanopi tanaman.</p>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================================
+             SECTION 6: TIM PENELITI & DOSEN PEMBIMBING
+             ==================================================== -->
+        <section class="team-section" id="tim" aria-labelledby="team-title">
+            <div class="container">
+                <div class="section-head">
+                    <span class="eyebrow-chip">06 / TIM PENELITI &amp; PEMBIMBING</span>
+                    <h2 id="team-title">Pengembang Inovasi Sistem</h2>
+                    <p>Dua mahasiswa Teknik Komputer Universitas Negeri Semarang dengan kepakaran masing-masing di bawah bimbingan dosen berpengalaman.</p>
+                </div>
+
+                <div class="team-grid">
+                    <!-- TIM 1: RAFLY -->
+                    <article class="team-card">
+                        <div class="avatar-row">
+                            <div class="avatar-initial">RA</div>
+                            <span class="role-badge">MUTU AIR &amp; FUZZY</span>
+                        </div>
+                        <h3>Rafly Akbar Anggara</h3>
+                        <p class="lead-role">Hardware Engineer &amp; Fuzzy Logic Developer</p>
+                        <p class="meta-id">NIM 2305110006 · S1 Teknik Komputer UNNES</p>
+                        <p class="spec-desc">
+                            Bertanggung jawab atas integrasi sensor instrumentasi air (pH, turbidity, ultrasonik level, suhu), mikrokontroler ESP32, inferensi Fuzzy Takagi-Sugeno Orde Nol, dan sistem kendali aktuator solenoid valve NC.
+                        </p>
+                    </article>
+
+                    <!-- TIM 2: FELIX -->
+                    <article class="team-card">
+                        <div class="avatar-row">
+                            <div class="avatar-initial">FE</div>
+                            <span class="role-badge">VISION &amp; EDGE AI</span>
+                        </div>
+                        <h3>Felix Enrique</h3>
+                        <p class="lead-role">Edge AI &amp; Computer Vision Engineer</p>
+                        <p class="meta-id">NIM 2305110019 · S1 Teknik Komputer UNNES</p>
+                        <p class="spec-desc">
+                            Bertanggung jawab atas pemrosesan visi komputer Raspberry Pi 4B, perataan citra planar homografi, pembagian 24 zona kanopi tanaman, kalibrasi HSV adaptif iluminasi, dan ekstraksi Plant Stress Index (PSI).
+                        </p>
+                    </article>
+
+                    <!-- DOSEN PEMBIMBING -->
+                    <article class="team-card">
+                        <div class="avatar-row">
+                            <div class="avatar-initial" style="background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-gold);">AN</div>
+                            <span class="role-badge" style="background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-gold);">DOSEN PEMBIMBING</span>
+                        </div>
+                        <h3>Dr. Anan Nugroho, S.T., M.Eng.</h3>
+                        <p class="lead-role">Dosen Pembimbing Tugas Akhir</p>
+                        <p class="meta-id">NIP. 198409052019031006 · Dosen FT UNNES</p>
+                        <p class="spec-desc">
+                            Memberikan supervisi akademik, validasi metodologi mekatronika sistem kendali terpadu, arahan implementasi logika fuzzy, serta pengujian sistem instrumentasi pada instalasi akuaponik Eco Farm UNNES.
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
 
     <!-- ====================================================
-         VIEW 2: PETA 24-ZONA & ANALISIS LIVE
+         FOOTER
          ==================================================== -->
-    <section id="view-live" class="view hidden">
-      <section class="cards" aria-label="Ringkasan">
-        <article class="card stat">
-          <h2>Coverage Rata-rata</h2>
-          <p class="stat-value"><span id="covRata">–</span><span class="unit">%</span></p>
-          <p class="muted" id="covStd">simpangan baku –</p>
-        </article>
-        <article class="card stat">
-          <h2>Zona Siap Panen</h2>
-          <p class="stat-value"><span id="zonaSiap">–</span><span class="unit">/ 24</span></p>
-          <p class="muted" id="persenSiap">–% dari total zona</p>
-        </article>
-        <article class="card stat">
-          <h2>Indeks Stres (PSI)</h2>
-          <p class="stat-value"><span id="indeksSehat">–</span><span class="unit">/ 100</span></p>
-          <p class="muted">0 = sehat · 100 = stres berat</p>
-          <p class="muted" id="kesRingkas">kuning –% · coklat –%</p>
-        </article>
-        <article class="card stat">
-          <h2>Suhu Raspberry Pi</h2>
-          <p class="stat-value"><span id="suhuPi">–</span><span class="unit">°C</span></p>
-          <p class="muted" id="suhuNote">ambang thermal guard 75 °C</p>
-        </article>
-      </section>
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <h4>CAPSTONE AQUAPONIK</h4>
+                    <p>Platform instrumentasi cerdas kendali mutu air dan monitoring visi kanopi tanaman terpadu di Eco Farm Universitas Negeri Semarang.</p>
+                </div>
 
-      <section class="grid-2">
-        <!-- PETA 24 ZONA -->
-        <article class="card">
-          <div class="card-header-flex">
-            <h2>Peta Zona Kanopi Planar <span class="muted">(Baris × Kolom = 4 × 6)</span></h2>
-            <button type="button" id="btnExportZonesCsv" class="btn-micro-subtle" title="Unduh data pembacaan 24 zona saat ini dalam format CSV">
-              Unduh CSV 24-Zona
-            </button>
-          </div>
-
-          <!-- MULTI-LAYER CONTROLS (NOMOR 5) -->
-          <div class="layer-control-wrap">
-            <div class="layer-control-header">
-              <span class="sub-label">Pilih Layer Informasi:</span>
-              <span class="muted" id="activeLayerDesc" style="font-size: 0.74rem;">Warna kotak: Kesiapan panen (Coverage %)</span>
+                <div class="footer-links">
+                    <a href="#overview">Beranda</a>
+                    <a href="#model-3d">Model 3D</a>
+                    <a href="#arsitektur">Arsitektur</a>
+                    <a href="#simulasi-portal">Simulasi 3D</a>
+                    <a href="#riset">Riset &amp; Metodologi</a>
+                    <a href="#galeri">Galeri</a>
+                    <a href="#tim">Tim Kami</a>
+                    <a href="./simulasi.html">Simulator Digital Twin</a>
+                    <a href="./dashboard.html" style="color: #6ee7b7; font-weight: 600;">Dashboard Pengelola</a>
+                </div>
             </div>
-            <div class="layer-tabs" id="layerTabs">
-              <button type="button" class="layer-tab active" data-layer="coverage">Kesiapan Panen (Coverage %)</button>
-              <button type="button" class="layer-tab" data-layer="kesehatan">Kesehatan Daun (Klorosis/Nekrosis)</button>
-              <button type="button" class="layer-tab" data-layer="biomassa">Estimasi Biomassa (Gram/Zona)</button>
+
+            <div class="footer-bottom">
+                <span>&copy; 2026 Capstone Aquaponik · Jurusan Teknik Elektro &amp; Komputer · Fakultas Teknik UNNES</span>
+                <span style="color: var(--green-bright); font-weight: 600;">Rafly Akbar Anggara &amp; Felix Enrique</span>
             </div>
-          </div>
-
-          <div id="heatmap" class="heatmap" role="group" aria-label="Peta 24 zona kangkung"></div>
-          <div id="legendStatus" class="legend"></div>
-          <div id="zoneDetail" class="zone-detail" aria-live="polite">
-            Klik salah satu kotak zona untuk melihat detail spektrum HSV &amp; status kesiapan.
-          </div>
-        </article>
-
-        <!-- SNAPSHOT & CHART RIWAYAT -->
-        <article class="card">
-          <div class="card-header-flex">
-            <h2>Snapshot Beranotasi</h2>
-            <div class="camera-switch-panel">
-              <button id="liveBtnMonitor" class="switch-btn active" type="button" title="Mode Monitoring AI & Analisis Kangkung">
-                <span class="dot-status dot-green"></span> Monitoring (AI)
-              </button>
-              <button id="liveBtnStream" class="switch-btn" type="button" title="Beralih ke Live Video Kamera">
-                <span class="dot-status dot-amber"></span> Live Video
-              </button>
-              <button id="liveBtnCamSettings" class="btn-icon-setting" type="button" title="Pengaturan IP Kamera (WiFi / Tailscale)">Setup IP</button>
-            </div>
-          </div>
-
-          <div id="liveStreamBadge" class="stream-timer-badge hidden">
-            <span class="status-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;"></span> LIVE STREAM
-            <span id="liveStreamTimer" class="stream-timer-countdown">05:00</span>
-            <button id="liveBtnStopStream" class="btn-stop-sm" type="button" title="Kembali ke monitoring">Stop</button>
-          </div>
-
-          <figure class="snap-wrap" id="liveMediaWrap">
-            <img id="snapshot" class="snapshot" src="latest_snapshot.jpg" alt="Snapshot beranotasi bed kangkung">
-            <img id="liveVideoPlayer" class="snapshot hidden" alt="Live Stream Kamera">
-            <div id="liveStreamOverlay" class="stream-overlay hidden">
-              <div class="stream-spinner"></div>
-              <p>Menghubungkan ke live stream kamera...</p>
-            </div>
-            <figcaption id="snapshotNote" class="muted" style="padding: 8px 12px; font-size: 0.8rem; background: #050d0c;">Snapshot beranotasi bed kangkung.</figcaption>
-          </figure>
-
-          <h2>Riwayat Coverage <span class="muted">(Maks 144 Dokumen Pembacaan Terakhir)</span></h2>
-          <div class="chart-wrap">
-            <canvas id="chart" height="160" aria-label="Grafik riwayat coverage"></canvas>
-            <div id="chartTip" class="chart-tip hidden"></div>
-          </div>
-        </article>
-      </section>
-
-      <section class="grid-2">
-        <article class="card">
-          <h2>Distribusi Status Zona</h2>
-          <div id="distStatus" class="dist"></div>
-          <h2 style="margin-top: 1.2rem;">Kesehatan Daun</h2>
-          <div id="distKes" class="dist"></div>
-          <div id="legendKes" class="legend"></div>
-        </article>
-
-        <article class="card">
-          <h2>Rekomendasi &amp; Input Fuzzy Pompa</h2>
-          <p id="rekomendasi" class="reko">—</p>
-          <div id="fuzzy" class="chips"></div>
-          <h2 style="margin-top: 1.2rem;">Zona Perlu Perhatian</h2>
-          <ul id="alertList" class="alerts"><li class="muted">Belum ada data.</li></ul>
-        </article>
-      </section>
-    </section>
-
-    <!-- ====================================================
-         VIEW 3: SIKLUS PERTUMBUHAN 30 HARI
-         ==================================================== -->
-    <section id="view-growth" class="view hidden">
-      <!-- Retention Banner -->
-      <aside class="retention-banner">
-        <div class="retention-info">
-          <span class="status-pill status-ready" style="font-weight:700;font-size:11px;">RETENSI</span>
-          <div>
-            <strong>Kebijakan Retensi Multi-Siklus (Maks. 3 Siklus / FIFO):</strong>
-            <p class="muted" style="margin: 2px 0 0;">Menyimpan frame terbaik harian selama 1 siklus panen (30 hari). Sistem menyimpan maksimal <strong>3 siklus terakhir</strong>. Jika siklus ke-4 dimulai, foto dan data siklus tertua otomatis diarsipkan.</p>
-          </div>
         </div>
-        <div class="retention-badge-group">
-          <span id="retentionStatusBadge" class="badge badge-live">3 / 3 SIKLUS TERSIMPAN</span>
-        </div>
-      </aside>
+    </footer>
 
-      <!-- Cycle Selector, Phase Filter & Export Buttons -->
-      <div class="growth-toolbar">
-        <div class="cycle-tabs" id="cycleTabs">
-          <!-- Populated by JS: Siklus 1, Siklus 2, Siklus 3 (Aktif) -->
-        </div>
-        <div class="phase-filters" id="phaseFilters">
-          <button class="filter-btn active" data-phase="all">Semua (H1–30)</button>
-          <button class="filter-btn" data-phase="Benih">Benih (H1–5)</button>
-          <button class="filter-btn" data-phase="Bibit">Bibit (H6–12)</button>
-          <button class="filter-btn" data-phase="Vegetatif">Vegetatif (H13–21)</button>
-          <button class="filter-btn" data-phase="Siap Panen">Siap Panen (H22–30)</button>
-        </div>
-        <div class="growth-action-buttons">
-          <button type="button" id="btnExportCycleCsv" class="btn-pill-subtle" title="Unduh dataset siklus 30 hari dalam format CSV untuk analisis Excel">
-            Unduh Dataset CSV
-          </button>
-        </div>
-      </div>
-
-      <!-- Cycle Summary Cards -->
-      <section class="cards" aria-label="Ringkasan Siklus">
-        <article class="card stat">
-          <h2>Status Siklus</h2>
-          <p class="stat-value"><span id="growthCycleStatus">—</span></p>
-          <p class="muted" id="growthCyclePeriod">—</p>
-        </article>
-        <article class="card stat">
-          <h2>Hari Berjalan</h2>
-          <p class="stat-value"><span id="growthDaysCount">—</span><span class="unit">/ 30 Hari</span></p>
-          <p class="muted" id="growthProgressPct">—% siklus terpenuhi</p>
-        </article>
-        <article class="card stat">
-          <h2>Puncak Coverage</h2>
-          <p class="stat-value"><span id="growthMaxCoverage">—</span><span class="unit">%</span></p>
-          <p class="muted" id="growthCovTarget">Target panen: &ge; 80%</p>
-        </article>
-        <article class="card stat">
-          <h2>Rata-rata PSI (Stres)</h2>
-          <p class="stat-value"><span id="growthAvgPSI">—</span><span class="unit">/ 100</span></p>
-          <p class="muted" id="growthPsiStatus">Kondisi tanaman optimal</p>
-        </article>
-        <article class="card stat">
-          <h2>Estimasi Hasil Panen</h2>
-          <p class="stat-value"><span id="growthYield">—</span><span class="unit">kg</span></p>
-          <p class="muted">Kangkung segar per bed</p>
-        </article>
-      </section>
-
-      <!-- Growth Chart -->
-      <article class="card" style="margin-bottom: 16px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-          <h2>Kurva Pertumbuhan &amp; Indeks Stres (Hari 1 s/d 30)</h2>
-          <div class="legend" style="margin: 0;">
-            <span><i style="background: #22c55e;"></i> Coverage (%)</span>
-            <span><i style="background: #ef4444;"></i> PSI / Stres</span>
-            <span><i style="background: rgba(255,255,255,0.4); border-top: 1px dashed #fff;"></i> Ambang Siap Panen (55%)</span>
-          </div>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="growthChart" height="150" aria-label="Grafik kurva pertumbuhan kangkung 30 hari"></canvas>
-          <div id="growthChartTip" class="chart-tip hidden"></div>
-        </div>
-      </article>
-
-      <!-- DUAL-AXIS CROSS-CORRELATION CHART (NOMOR 2) -->
-      <article class="card" style="margin-bottom: 16px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-          <div>
-            <h2 style="margin: 0;">Analisis Korelasi Silang: Mutu Air Kolam vs Kanopi Kangkung (Dual-Axis)</h2>
-            <p class="muted" style="margin: 2px 0 0;">Korelasi dinamis antara parameter air kolam ESP32 (pH &amp; Kekeruhan) terhadap respons stres kanopi kangkung RPi 4 (PSI &amp; Coverage).</p>
-          </div>
-          <div class="legend" style="margin: 0;">
-            <span><i style="background: #38bdf8;"></i> pH Air (Sumbu Kiri)</span>
-            <span><i style="background: #f59e0b;"></i> Kekeruhan NTU (Sumbu Kiri)</span>
-            <span><i style="background: #22c55e;"></i> Coverage % (Sumbu Kanan)</span>
-            <span><i style="background: #ef4444;"></i> PSI Stres (Sumbu Kanan)</span>
-          </div>
-        </div>
-
-        <div class="chart-wrap">
-          <canvas id="correlationChart" height="170" aria-label="Grafik korelasi mutu air kolam terhadap indeks stres kangkung"></canvas>
-          <div id="correlationChartTip" class="chart-tip hidden"></div>
-        </div>
-
-        <!-- Correlation Statistical Summary Box -->
-        <div class="correlation-stats-grid">
-          <div class="corr-stat-item">
-            <span class="muted">Korelasi Pearson (Kekeruhan &amp; PSI)</span>
-            <strong class="text-warning" id="corrValTurbPsi">+0.68 (Korelasi Positif Sedang-Kuat)</strong>
-          </div>
-          <div class="corr-stat-item">
-            <span class="muted">Waktu Jeda Respon Tanaman (Lag Time)</span>
-            <strong id="corrValLag">~36–48 Jam Pasca Kekeruhan Naik</strong>
-          </div>
-          <div class="corr-stat-item">
-            <span class="muted">Efektivitas Pergantian Air Sugeno</span>
-            <strong class="text-optimal" id="corrValEffect">Reduksi Kekeruhan -62% &amp; Stabilisasi PSI</strong>
-          </div>
-        </div>
-
-        <div class="correlation-insight-note">
-          <strong>Catatan Dinamika Agronomi:</strong>
-          <span id="corrInsightText">Data empiris menunjukkan peningkatan kekeruhan akibat pakan dan metabolit ikan berkorelasi dengan peningkatan indeks klorosis daun pada rentang 2 hari berikutnya. Eksekusi konfirmasi katup pengurasan berhasil mengembalikan kejernihan air dan mencegah nekrosis permanen.</span>
-        </div>
-      </article>
-
-      <!-- Daily Best Frame Timeline -->
-      <article class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
-          <div>
-            <h2 style="margin: 0;">Galeri Frame Terbaik Harian (Acuan Pertumbuhan)</h2>
-            <p class="muted" style="margin: 2px 0 0;">Frame resolusi terbaik per hari (pukul 11:00 WIB / pencahayaan puncak) dari benih hingga siap panen.</p>
-          </div>
-          <span id="growthCountLabel" class="muted">Menampilkan 30 hari</span>
-        </div>
-        <div id="growthTimeline" class="growth-grid">
-          <!-- Cards populated by JS -->
-        </div>
-      </article>
-    </section>
-
-    <!-- MODAL PREVIEW DETAIL HARI / FOTO -->
-    <div id="growthModal" class="growth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalDayTitle">
-      <div class="growth-modal-backdrop" id="growthModalBackdrop"></div>
-      <div class="growth-modal-content">
-        <button class="growth-modal-close" id="growthModalClose" aria-label="Tutup preview">&times;</button>
-        <div class="growth-modal-body">
-          <div class="growth-modal-img-col">
-            <div class="modal-view-toggle" id="modalViewToggle">
-              <button type="button" id="btnViewAnno" class="toggle-btn active">Grid 4x6 &amp; Anotasi CV</button>
-              <button type="button" id="btnViewRaw" class="toggle-btn">Frame Asli Video</button>
-            </div>
-            <img id="modalImg" src="" alt="Frame terbaik tanaman kangkung" class="growth-modal-img">
-            <p id="modalBestHour" class="muted" style="text-align: center; margin-top: 8px; font-size: 0.82rem;"></p>
-          </div>
-          <div class="growth-modal-info-col">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-              <h2 id="modalDayTitle" style="font-size: 1.2rem; margin: 0;">HARI 01</h2>
-              <span id="modalFaseBadge" class="fase-badge">Benih</span>
-            </div>
-            <p id="modalDate" class="muted" style="margin: 0 0 14px; font-size: 0.85rem;"></p>
-            <div class="modal-stats-grid">
-              <div class="modal-stat-box">
-                <span class="muted">Coverage</span>
-                <strong id="modalCoverage">0.0%</strong>
-              </div>
-              <div class="modal-stat-box">
-                <span class="muted">Status Panen</span>
-                <strong id="modalStatus">—</strong>
-              </div>
-              <div class="modal-stat-box">
-                <span class="muted">Indeks Stres (PSI)</span>
-                <strong id="modalPSI">0.0</strong>
-              </div>
-              <div class="modal-stat-box">
-                <span class="muted">Kesehatan</span>
-                <strong id="modalKesehatan">Sehat</strong>
-              </div>
-              <div class="modal-stat-box">
-                <span class="muted">Zona Siap Panen</span>
-                <strong id="modalReadyZones">0 / 24</strong>
-              </div>
-              <div class="modal-stat-box">
-                <span class="muted">Pencahayaan</span>
-                <strong id="modalScore">Optimal (11:00)</strong>
-              </div>
-            </div>
-            <div style="margin-top: 14px;">
-              <h2 style="font-size: 0.82rem;">Catatan Observasi Agronomi</h2>
-              <p id="modalCatatan" class="reko" style="margin: 0;"></p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <footer class="foot">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-      <span>Data dari Raspberry Pi 4 (push berkala) &rarr; Firestore <code>bed_readings</code>. Terintegrasi penuh dengan platform Capstone Akuaponik Eco Farm UNNES.</span>
-      <span class="muted">&copy; 2026 Teknik Komputer FT UNNES</span>
-    </div>
-  </footer>
-
-  <!-- SCRIPTS -->
-  <script src="./firebase-config.js?v=4.0"></script>
-  <script type="module" src="./monitoring.js?v=4.0"></script>
-  <script>
-    // Live Clock WIB
-    function updateClock() {
-      const now = new Date();
-      const clockEl = document.getElementById('live-clock');
-      if (clockEl) {
-        const timeStr = now.toLocaleTimeString('id-ID', { hour12: false });
-        clockEl.textContent = `${timeStr} WIB`;
-      }
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    // Tab view switcher
-    const navBtns = document.querySelectorAll('.nav-btn');
-    const views = document.querySelectorAll('.view');
-
-    function switchView(viewName) {
-      navBtns.forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.view === viewName);
-      });
-      views.forEach(v => {
-        const isActive = v.id === `view-${viewName}`;
-        v.classList.toggle('active', isActive);
-        v.classList.toggle('hidden', !isActive);
-      });
-      if (viewName === 'growth' && window.onGrowthTabSelected) {
-        window.onGrowthTabSelected();
-      }
-    }
-
-    navBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        window.location.hash = btn.dataset.view;
-        switchView(btn.dataset.view);
-      });
-    });
-
-    const initHash = window.location.hash.replace('#', '');
-    if (['dashboard', 'live', 'growth'].includes(initHash)) {
-      switchView(initHash);
-    }
-    window.addEventListener('hashchange', () => {
-      const h = window.location.hash.replace('#', '');
-      if (['dashboard', 'live', 'growth'].includes(h)) {
-        switchView(h);
-      }
-    });
-  </script>
+    <script type="module" src="./src/landing.js?v=4.3"></script>
 </body>
 </html>

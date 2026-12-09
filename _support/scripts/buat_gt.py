@@ -127,6 +127,18 @@ def main():
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    # Lanjutkan anotasi: muat mask yang sudah pernah disimpan untuk gambar ini.
+    for sfx, _ in KELAS:
+        lama = out_dir / f"{fpath.stem}{sfx}_gt.png"
+        if lama.exists():
+            m = cv2.imread(str(lama), cv2.IMREAD_GRAYSCALE)
+            if m is not None:
+                if m.shape != img.shape[:2]:
+                    m = cv2.resize(m, (img.shape[1], img.shape[0]),
+                                   interpolation=cv2.INTER_NEAREST)
+                STATE["masks"][sfx] = np.where(m > 127, 255, 0).astype(np.uint8)
+                print(f"[INFO] Mask lama dimuat (lanjut anotasi): {lama.name}")
+
     window = "Buat Ground Truth - Kangkung"
     cv2.namedWindow(window, cv2.WINDOW_AUTOSIZE)
     cv2.setMouseCallback(window, _mouse, (img, window))

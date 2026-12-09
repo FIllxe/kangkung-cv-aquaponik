@@ -215,9 +215,10 @@ def simpan_visual(img_bgr, fpath, records):
 def export_csv(records, out_path):
     if not records:
         return
-    fields = list(records[0].keys())
+    # Gabungan kolom semua record: gambar tanpa GT tidak punya kolom metrik.
+    fields = list(dict.fromkeys(k for r in records for k in r))
     with open(out_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=fields)
+        w = csv.DictWriter(f, fieldnames=fields, restval="")
         w.writeheader()
         w.writerows(records)
     print(f"[INFO] CSV disimpan: {out_path}")

@@ -1,0 +1,51 @@
+{
+  "n_zona": 144,
+  "akurasi_pct": 47.9,
+  "p_o": 0.4792,
+  "p_e": 0.2499,
+  "kappa": 0.306,
+  "mae_cc": 17.3,
+  "bias_cc": 17.14,
+  "naik_status_pct": 52.1,
+  "turun_status_pct": 0.0,
+  "kelas": [
+    "belum_siap",
+    "hampir_siap",
+    "siap_panen",
+    "harus_panen"
+  ],
+  "matriks_konfusi_baris_gt_kolom_sistem": [
+    [
+      12,
+      30,
+      3,
+      0
+    ],
+    [
+      0,
+      17,
+      18,
+      4
+    ],
+    [
+      0,
+      0,
+      3,
+      20
+    ],
+    [
+      0,
+      0,
+      0,
+      37
+    ]
+  ],
+  "akurasi_per_citra_pct": {
+    "IMG_4207": 75.0,
+    "IMG_4209": 66.7,
+    "IMG_4329": 41.7,
+    "IMG_4643": 37.5,
+    "IMG_4792": 29.2,
+    "IMG_5388": 37.5
+  }
+}

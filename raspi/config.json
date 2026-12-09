@@ -1,23 +1,42 @@
 {
   "device_id": "pi-bed-01",
-  "video_source": "csi",
-  "camera_rotate": 180,
+  "video_source": 0,
   "csi_width": 1296,
   "csi_height": 972,
-  "usb_width": 1920,
-  "usb_height": 1080,
   "csi_warmup_detik": 2.0,
-  "max_width": 960,
+  "max_width": 1920,
   "interval_menit": 60,
   "kamera_warmup": 5,
   "bed_lost_max": 3,
-  "suhu_maks_c": 75.0,
+  "suhu_maks_c": 70.0,
   "outbox_dir": "outbox",
   "firebase": {
     "service_account": "service-account.json",
     "collection": "bed_readings",
-    "storage_bucket": "NAMA-PROYEK-FIREBASE.appspot.com",
+    "storage_bucket": "ecofarm-399c9.firebasestorage.app",
     "storage_prefix": "snapshots"
   },
-  "catatan": "video_source: 'csi' = kamera CSI Pi (via libcamera/Picamera2, karena OpenCV tidak bisa baca /dev/video0 di kernel baru); 0 = webcam/USB V4L2; atau path file video untuk uji. csi_width/csi_height = resolusi capture CSI (1296x972 = mode native ov5647). csi_warmup_detik = jeda AE/AWB. interval_menit: jeda antar capture (hemat panas). Jika suhu SoC > suhu_maks_c, capture ditunda otomatis."
+  "catatan": "video_source: 'csi' = kamera CSI Pi (via libcamera/Picamera2, karena OpenCV tidak bisa baca /dev/video0 di kernel baru); 0 = webcam/USB V4L2; atau path file video untuk uji. csi_width/csi_height = resolusi capture CSI (1296x972 = mode native ov5647). csi_warmup_detik = jeda AE/AWB. interval_menit: jeda antar capture (hemat panas). Jika suhu SoC > suhu_maks_c, capture ditunda otomatis.",
+  "jam_capture": [
+    8,
+    15
+  ],
+  "usb_width": 1920,
+  "usb_height": 1080,
+  "camera_rotate": 180,
+  "jendela_aktif_jam": [
+    [
+      7,
+      9
+    ],
+    [
+      12,
+      12
+    ],
+    [
+      15,
+      18
+    ]
+  ],
+  "catatan_jadwal": "Sesi pagi 07-09, siang 1x pukul 12.00 (uji pencahayaan siang Bab 4), sore 15-18 WIB."
 }

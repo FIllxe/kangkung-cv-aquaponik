@@ -1,0 +1,68 @@
+{
+  "bed": [
+    {
+      "citra": "IMG_4207",
+      "psi_gt": 0.011,
+      "psi_sistem": 1.354,
+      "selisih": 1.343
+    },
+    {
+      "citra": "IMG_4209",
+      "psi_gt": 0.141,
+      "psi_sistem": 0.435,
+      "selisih": 0.293
+    },
+    {
+      "citra": "IMG_4329",
+      "psi_gt": 0.0,
+      "psi_sistem": 0.496,
+      "selisih": 0.496
+    },
+    {
+      "citra": "IMG_4643",
+      "psi_gt": 0.846,
+      "psi_sistem": 3.233,
+      "selisih": 2.387
+    },
+    {
+      "citra": "IMG_4792",
+      "psi_gt": 1.182,
+      "psi_sistem": 3.648,
+      "selisih": 2.466
+    },
+    {
+      "citra": "IMG_5388",
+      "psi_gt": 0.09,
+      "psi_sistem": 0.49,
+      "selisih": 0.4
+    }
+  ],
+  "ringkasan": {
+    "n_zona": 140,
+    "mae_zona": 1.471,
+    "bias_zona": 1.381,
+    "pearson_r": 0.289,
+    "n_zona_sehat_gt": 87,
+    "psi_sistem_sehat_rata": 1.283,
+    "psi_sistem_sehat_maks": 15.445,
+    "sehat_lolos_0_1_pct": 59.8,
+    "alarm_palsu_zona_sehat": 5,
+    "alarm_palsu_status": 10,
+    "status_kesehatan_cocok_pct": 92.1,
+    "status_gt_hitung": {
+      "sehat": 139,
+      "waspada": 1,
+      "sakit": 0
+    },
+    "status_sistem_hitung": {
+      "sehat": 130,
+      "waspada": 10,
+      "sakit": 0
+    },
+    "n_zona_bergejala_gt": 53,
+    "psi_gt_bergejala_rata": 0.92,
+    "psi_sistem_bergejala_rata": 2.461
+  },
+  "min_tanaman_zona": 0.02,
+  "batas_sehat": 0.1
+}

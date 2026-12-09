@@ -6,7 +6,7 @@ Teknik Komputer FT Universitas Negeri Semarang 2026
 ========================================================================
 Fungsi:
 - Mensimulasikan server streaming MJPEG Raspberry Pi di port 8787
-- Endpoint sama persis: /stream.mjpg?token=iPcqot-pKrDzvImXynH_QDfq
+- Endpoint sama persis: /stream.mjpg?token=<TOKEN>
 - Sumber video otomatis:
   1. Webcam laptop (jika tersedia), ATAU
   2. Snapshot frame bed kangkung (latest_snapshot.jpg) berputar
@@ -23,7 +23,7 @@ from pathlib import Path
 import cv2
 
 PORT = 8787
-TOKEN = "iPcqot-pKrDzvImXynH_QDfq"
+TOKEN = os.environ.get("KANGKUNG_CAMERA_TOKEN", "uji-lokal")
 ROOT_DIR = Path(__file__).resolve().parent
 
 class FrameProvider:

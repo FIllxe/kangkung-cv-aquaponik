@@ -46,11 +46,11 @@ def make_bw_diagram(out_paths):
     draw_block(0.25, Y1, 4.10, H1, "1. AKUISISI CITRA")
     ax.text(
         0.52, Y1 + 3.85,
-        "• Kamera CSI / HP\n"
+        "• Webcam USB 1080p\n"
         "• Sudut top-down\n"
         "• Area bak 2,0 × 1,1 m\n"
         "• Pajanan otomatis\n"
-        "• Interval tiap 10 menit",
+        "• Interval tiap 60 menit",
         ha="left", va="top", fontsize=10.2, color=BLK,
         linespacing=1.65, family="DejaVu Sans", zorder=4
     )
@@ -105,7 +105,7 @@ def make_bw_diagram(out_paths):
     )
     ax.text(
         10.35, (Y1 + Y2 + H2) / 2,
-        "Payload JSON bed_readings v1.1\n(2–3 KB tiap 10 menit)",
+        "Payload JSON bed_readings v1.1\n(2–3 KB tiap 60 menit)",
         ha="left", va="center", fontsize=8.8, fontweight="bold",
         color=BLK, family="DejaVu Sans", linespacing=1.25,
         bbox=dict(facecolor=WHT, edgecolor="none", pad=1.5), zorder=6

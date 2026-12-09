@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>AQUAFUZZY DIGITAL TWIN • Kendali Kualitas Air Akuaponik Sugeno (Eco Farm UNNES)</title>
+  <meta name="description" content="Simulasi Interaktif & Digital Twin Sistem Pengendalian Kualitas Air Kolam Akuaponik Berbasis Fuzzy Logic Sugeno Orde Nol - Prototipe Tugas Akhir Teknik Komputer UNNES">
+  <link rel="stylesheet" href="./src/style.css?v=4.4">
+  <link rel="icon" type="image/png" href="./logo-aquaponik.png?v=3">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+        "three/": "/node_modules/three/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- SCRIPT FAIL-SAFE PEMUATAN INSTAN VIEWPORT 3D -->
+  <script>
+    (function() {
+      const hideOverlay = function() {
+        const overlay = document.getElementById('model-loading-overlay');
+        if (overlay) {
+          overlay.classList.add('hidden');
+          overlay.style.display = 'none';
+        }
+      };
+      // Buka viewport dalam 600ms agar model 3D prosedural langsung terlihat
+      setTimeout(hideOverlay, 600);
+      document.addEventListener('DOMContentLoaded', function() {
+        const btn = document.getElementById('btn-skip-loading');
+        const overlay = document.getElementById('model-loading-overlay');
+        if (btn) btn.addEventListener('click', hideOverlay);
+        if (overlay) overlay.addEventListener('click', hideOverlay);
+      });
+    })();
+  </script>
+
+  <!-- MAIN SIMULATION LAYOUT (FULL SCREEN IMMERSIVE) -->
+
+  <!-- MAIN SIMULATION LAYOUT -->
+  <main class="app-layout">
+
+    <!-- 3D VIEWPORT CONTAINER -->
+    <div id="viewport-container">
+
+      <!-- 3D LOADING OVERLAY -->
+      <div id="model-loading-overlay" class="model-loading-overlay">
+        <div class="loading-spinner"></div>
+        <div id="loading-text" class="loading-text">Menyiapkan Digital Twin...</div>
+        <div id="loading-subtext" class="loading-subtext">Memuat model 3D Eco Farm UNNES</div>
+        <div class="loading-bar-wrap">
+          <div id="loading-bar-progress" class="loading-bar-progress"></div>
+        </div>
+        <button type="button" id="btn-skip-loading" class="btn-skip-loading" title="Langsung masuk ke simulasi">
+          <span>Lewati &amp; Langsung Buka Simulasi →</span>
+        </button>
+      </div>
+
+      <!-- BUTTON NAVIGASI ATAS -->
+      <div class="top-nav-overlay">
+        <a href="./index.html" class="btn-back-home" title="Kembali ke Website Utama Capstone" style="position: static;">
+          <span>← Beranda</span>
+        </a>
+        <a href="./dashboard.html" class="btn-back-home" title="Buka Dashboard Khusus Pengelola (Dilindungi Sandi)" style="position: static; background: rgba(16, 81, 87, 0.85); border-color: rgba(96, 178, 96, 0.45); color: #dcfce7;">
+          <span>Dashboard Pengelola</span>
+        </a>
+      </div>
+
+      <!-- VIEW MODE TOGGLE (FUSION 360 VS DIGITAL TWIN) -->
+      <div class="view-mode-toggle">
+        <button id="btn-mode-hybrid" class="view-mode-btn active" title="Tampilkan Model Fusion 360 & Air/Ikan Dinamis">
+          <span>Fusion 360 + Live</span>
+        </button>
+        <button id="btn-mode-cad" class="view-mode-btn" title="Hanya Tampilkan Model CAD Fusion 360 Asli">
+          <span>CAD Murni</span>
+        </button>
+        <button id="btn-mode-procedural" class="view-mode-btn" title="Tampilkan Model Prosedural Lengkap">
+          <span>Model Prosedural</span>
+        </button>
+      </div>
+
+      <!-- FLOATING TOGGLE BUTTON TO RE-OPEN CITRA TANAMAN -->
+      <button id="btn-toggle-pip" class="pip-toggle-pill hidden" title="Buka Citra Tanaman (Top-Down)">
+        <span>Citra Tanaman</span>
+        <span class="pip-pulse-dot"></span>
+      </button>
+
+      <!-- PICTURE-IN-PICTURE: KAMERA SUBSISTEM RPI 4 (PLANT VISION) -->
+      <div class="pip-camera-widget" id="pip-widget">
+        <div class="pip-header">
+          <div class="pip-title">
+            <span>Citra Tanaman (Top-Down)</span>
+            <small style="font-size:0.62rem; color:#94a3b8; display:block; font-weight:normal;">Spesies: Kangkung (<em>Ipomoea aquatica</em>)</small>
+          </div>
+          <div class="pip-header-actions">
+            <button id="btn-cam-mode" class="btn-pip-toggle" title="Ganti mode RGB / Masking HSV">MODE: RGB</button>
+            <button id="btn-close-pip" class="btn-pip-close" title="Tutup / Sembunyikan Tampilan Kamera">&times;</button>
+          </div>
+        </div>
+
+        <div class="pip-canvas-wrap">
+          <canvas id="camera-canvas" width="290" height="180"></canvas>
+        </div>
+
+        <div class="pip-footer">
+          <div style="display:flex; justify-content:space-between; font-weight:600;">
+            <span>Segmentasi Piksel:</span>
+            <span id="cam-psi-badge" style="color:#2ecc71;">PSI: 12.5 (Rendah)</span>
+          </div>
+          <div class="pixel-meter">
+            <div id="meter-green" class="meter-g" style="width: 75%;" title="Hijau (Sehat)"></div>
+            <div id="meter-yellow" class="meter-y" style="width: 18%;" title="Kuning (Klorosis)"></div>
+            <div id="meter-brown" class="meter-b" style="width: 7%;" title="Cokelat (Nekrosis)"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:0.65rem; color:#94a3b8; font-family:'JetBrains Mono',monospace;">
+            <span>G: <strong id="lbl-g-val">75%</strong></span>
+            <span>Y: <strong id="lbl-y-val">18%</strong></span>
+            <span>B: <strong id="lbl-b-val">7%</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM SCENARIO PRESETS BAR (CLEAN LIQUID GLASS PILLS) -->
+      <div class="scenario-presets-bar">
+        <button class="preset-chip" id="preset-normal" title="Kondisi ideal kolam Nila & Tanaman">
+          <span>Normal (Ideal)</span>
+        </button>
+        <button class="preset-chip" id="preset-turbid" title="Simulasi pakan berlebih & air kotor">
+          <span>Pakan Berlebih (Air Keruh)</span>
+        </button>
+        <button class="preset-chip" id="preset-chlorosis" title="Simulasi stres klorosis & nekrosis daun">
+          <span>Stres Daun Tanaman</span>
+        </button>
+        <button class="preset-chip" id="preset-rain" title="Toggle Simulasi Hujan & Interlock Pengaman">
+          <span id="label-rain-toggle">Hujan: Nonaktif</span>
+        </button>
+        <button class="preset-chip" id="preset-overflow" title="Simulasi air meluap di atas 95 cm">
+          <span>Uji Luapan Kolam</span>
+        </button>
+        <button class="preset-chip" id="preset-maintenance" title="Kuras penuh total air kolam untuk perawatan dan pembersihan (Maintenance)">
+          <span id="label-maintenance-btn">Kuras Penuh (Maintenance)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR: DASHBOARD PENGELOLA & SPK SUGENO (POP-UP DRAWER) -->
+    <aside class="control-sidebar" id="control-sidebar">
+
+      <!-- FLOATING ATTACHED DRAWER TAB (ALWAYS ACCESSIBLE WITHOUT SCROLLING) -->
+      <button id="btn-toggle-sidebar" class="sidebar-toggle-btn" title="Buka / Tutup Panel Telemetri & SPK">
+        <span id="sidebar-toggle-arrow" class="arrow-icon">&laquo;</span>
+      </button>
+
+      <!-- SCROLLABLE BODY WRAPPER (ISOLATED SCROLL CONTAINER) -->
+      <div class="sidebar-scroll-body">
+        <!-- SIDEBAR HEADER WITH PINNED CLOSE BUTTON -->
+        <div class="sidebar-header-bar">
+          <div class="sidebar-header-title">
+            <span>Telemetri & SPK Sugeno</span>
+          </div>
+          <button id="btn-close-sidebar" class="btn-sidebar-close" title="Tutup Panel">&times;</button>
+        </div>
+
+        <!-- QUICK SIMULATION CONTROLS -->
+        <div class="sidebar-quick-controls">
+          <div class="time-speed-group" title="Kecepatan Simulasi Waktu">
+            <button id="btn-speed-pause" class="speed-btn" data-speed="0">Pause</button>
+            <button id="btn-speed-1x" class="speed-btn active" data-speed="1">1x</button>
+            <button id="btn-speed-2x" class="speed-btn" data-speed="2">2x</button>
+            <button id="btn-speed-5x" class="speed-btn" data-speed="5">5x</button>
+          </div>
+          <button id="btn-audio-toggle" class="btn-icon" title="Toggle Efek Suara Simulasi">
+            <span id="audio-icon">Suara: Mute</span>
+          </button>
+          <button id="btn-load-model" class="btn-icon" title="Muat File 3D (.obj / .glb)">
+            <span>Model 3D</span>
+          </button>
+          <input type="file" id="file-model-input" accept=".obj,.glb,.gltf" style="display:none;">
+          <button id="btn-reset-sim" class="btn-icon" title="Reset Semua Parameter">
+            <span>Reset</span>
+          </button>
+        </div>
+
+        <!-- SECTION 1: TELEMETRI SENSOR -->
+        <section class="sidebar-section">
+          <div class="section-title">
+            <span>Telemetri Kualitas Air & Tanaman</span>
+            <button id="btn-open-rules" class="btn-pip-toggle" style="color:#10b981;">Detail 27 Aturan</button>
+          </div>
+
+          <!-- PARAMETER pH -->
+          <div class="param-card">
+            <div class="param-header">
+              <span class="param-name">Derajat Keasaman (pH)</span>
+              <span id="badge-ph" class="param-badge badge-optimal">OPTIMAL</span>
+            </div>
+            <div class="param-value-row">
+              <span id="val-ph-text" class="param-big-val">6.80</span>
+              <span class="param-unit">Derajat Keasaman</span>
+            </div>
+            <input type="range" id="slider-ph" class="param-slider" min="4.0" max="10.0" step="0.05" value="6.80">
+          </div>
+
+          <!-- PARAMETER KEKERUHAN (TURBIDITY) -->
+          <div class="param-card">
+            <div class="param-header">
+              <span class="param-name">Kekeruhan Air (SEN0189)</span>
+              <span id="badge-turb" class="param-badge badge-optimal">JERNIH</span>
+            </div>
+            <div class="param-value-row">
+              <span id="val-turb-text" class="param-big-val">6.5</span>
+              <span class="param-unit">NTU</span>
+            </div>
+            <input type="range" id="slider-turb" class="param-slider" min="0" max="100" step="0.5" value="6.5">
+          </div>
+
+          <!-- PARAMETER PSI (PLANT STRESS INDEX) -->
+          <div class="param-card">
+            <div class="param-header">
+              <span class="param-name">Plant Stress Index (PSI)</span>
+              <span id="badge-psi" class="param-badge badge-optimal">RENDAH</span>
+            </div>
+            <div class="param-value-row">
+              <span id="val-psi-text" class="param-big-val">12.5</span>
+              <span class="param-unit">Skala 0 - 100</span>
+            </div>
+            <input type="range" id="slider-psi" class="param-slider" min="0" max="100" step="1" value="12">
+          </div>
+
+          <!-- PARAMETER LEVEL AIR KOLAM -->
+          <div class="param-card">
+            <div class="param-header">
+              <span class="param-name">Ketinggian Air Kolam</span>
+              <span id="badge-level" class="param-badge badge-optimal">TARGET 70cm</span>
+            </div>
+            <div class="param-value-row">
+              <span id="val-level-text" class="param-big-val">70.0 <span style="font-size:0.9rem; font-weight:normal;">cm</span></span>
+              <span class="param-unit" id="val-volume-text">Volume: 2,199 L</span>
+            </div>
+            <input type="range" id="slider-level" class="param-slider" min="40" max="100" step="0.5" value="70.0" style="margin-bottom: 6px;">
+            <div style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">
+              Batas Fisik: Min 40cm • Target 70cm • Luap 95cm • Dinding 110cm
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: SISTEM PENDUKUNG KEPUTUSAN (SPK SUGENO) -->
+        <section class="sidebar-section">
+          <div class="section-title">
+            <span>Sistem Pendukung Keputusan (SPK)</span>
+            <span style="font-size:0.7rem; color:#10b981; font-family:'JetBrains Mono';">Sugeno Orde 0</span>
+          </div>
+
+          <div class="spk-card">
+            <div class="spk-header">
+              <span class="spk-title">Rekomendasi Tindakan</span>
+              <span id="spk-status-pill" class="param-badge badge-optimal">STANDBY</span>
+            </div>
+
+            <div class="spk-recommendation-display">
+              <div>
+                <div style="font-size:0.7rem; color:#94a3b8;">Ganti Air Sebagian:</div>
+                <div id="spk-z-output" class="spk-z-val">0%</div>
+              </div>
+              <div class="spk-details" style="text-align:right;">
+                <div>Target Kuras: <strong id="spk-hd-text">-- cm</strong></div>
+                <div>Estimasi Volume: <strong id="spk-vganti-text">0 Liter</strong></div>
+                <div>Aturan Aktif: <strong id="spk-active-rules-text">0 aturan</strong></div>
+              </div>
+            </div>
+
+            <div class="spk-action-buttons">
+              <button id="btn-confirm-action" class="btn-confirm" disabled>
+                <span>Setujui Rekomendasi</span>
+              </button>
+              <button id="btn-reject-action" class="btn-reject" disabled>
+                <span>Tolak</span>
+              </button>
+            </div>
+
+            <div class="spk-maintenance-row" style="margin-top: 10px;">
+              <button id="btn-sidebar-maintenance" class="btn-maintenance-card" title="Kuras total air kolam hingga dasar untuk pembersihan atau perawatan fisik">
+                <span id="label-sidebar-maintenance">Kuras Penuh (Maintenance)</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: STATUS AKTUATOR & PENGAMAN -->
+        <section class="sidebar-section">
+          <div class="section-title">
+            <span>Aktuator & Pengaman Fisik</span>
+          </div>
+
+          <div class="actuators-grid">
+            <div class="actuator-tile">
+              <span class="actuator-name">Katup OUT (Kuras)</span>
+              <span id="state-valve-out" class="actuator-state inactive">TERTUTUP (NC)</span>
+            </div>
+            <div class="actuator-tile">
+              <span class="actuator-name">Katup IN (Pengisi)</span>
+              <span id="state-valve-in" class="actuator-state inactive">TERTUTUP (NC)</span>
+            </div>
+            <div class="actuator-tile">
+              <span class="actuator-name">Pompa Sirkulasi</span>
+              <span id="state-pump" class="actuator-state active">BERPUTAR (ON)</span>
+            </div>
+            <div class="actuator-tile">
+              <span class="actuator-name">Interlock Pengaman</span>
+              <span id="state-interlock" class="actuator-state active">AKTIF (AMAN)</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4: KONSOL LOG & DIAGNOSTIK -->
+        <section class="sidebar-section" style="border-bottom:none;">
+          <div class="section-title">
+            <span>Log Aktivitas Sistem</span>
+          </div>
+          <div class="log-console" id="log-console">
+            <!-- Log entries inserted dynamically -->
+          </div>
+        </section>
+      </div> <!-- /.sidebar-scroll-body -->
+
+    </aside>
+  </main>
+
+  <!-- MODAL: VISUALISATOR 27 ATURAN FUZZY SUGENO -->
+  <div class="modal-overlay" id="modal-rules">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Basis 27 Aturan Sugeno & Bukti Perhitungan (Tabel 3.4 Proposal)</h2>
+        <button class="btn-close-modal" id="btn-close-rules">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:12px;">
+          Tabel di bawah ini menampilkan 27 aturan Sugeno orde nol yang dirancang dalam Tugas Akhir Anda.
+          Aturan yang sedang aktif (<span style="color:#10b981; font-weight:700;">firing strength &alpha; &gt; 0</span>) ditandai dengan warna hijau bercahaya beserta kontribusi bobotnya.
+        </p>
+
+        <!-- LIVE CALCULATION BREAKDOWN -->
+        <div style="background:rgba(0,0,0,0.4); padding:14px; border-radius:8px; font-family:'JetBrains Mono',monospace; font-size:0.8rem; margin-bottom:16px;">
+          <div style="color:#00ffcc; margin-bottom:6px;">RUMUS PERHITUNGAN KELUARAN (Persamaan 8):</div>
+          <div>&Sigma;(&alpha;<sub>i</sub> &times; k<sub>i</sub>) = <strong id="calc-sum-alphak">0.00</strong></div>
+          <div>&Sigma;&alpha;<sub>i</sub> = <strong id="calc-sum-alpha">0.00</strong></div>
+          <div style="margin-top:6px; font-size:0.95rem; color:#fff;">
+            Keluaran z = &Sigma;(&alpha;<sub>i</sub> &times; k<sub>i</sub>) / &Sigma;&alpha;<sub>i</sub> = <strong id="calc-z-res" style="color:#10b981;">0.00%</strong>
+          </div>
+        </div>
+
+        <div class="rules-grid" id="rules-container">
+          <!-- 27 rules inserted dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETAIL INSPEKSI SENSOR / HOTSPOT (FROSTED GLASS CARD - SCREENSHOT 1 STYLE) -->
+  <div class="modal-overlay" id="modal-hotspot">
+    <div class="modal-card hotspot-card">
+      <div class="modal-header">
+        <div class="hotspot-badge-title">
+          <h2 id="hotspot-title">Spesifikasi Komponen</h2>
+        </div>
+        <button class="btn-close-modal" id="btn-close-hotspot" title="Tutup Modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="hotspot-desc" class="hotspot-description-text"></p>
+        <div class="hotspot-spec-box">
+          <div><strong style="color:#a7f3d0;">Mikrokontroler:</strong> ESP32 DevKit (ADC 12-bit terkalibrasi)</div>
+          <div><strong style="color:#67e8f9;">Protokol Data:</strong> Firebase Realtime Database (JSON MQTT)</div>
+          <div><strong style="color:#fde047;">Lokasi Instalasi:</strong> Eco Farm UNNES, Kampus Sekaran</div>
+        </div>
+        <button class="hotspot-action-btn" id="btn-ok-hotspot">
+          <span>Mengerti</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=4.2"></script>
+</body>
+</html>

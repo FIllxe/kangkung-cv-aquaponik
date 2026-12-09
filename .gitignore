@@ -52,3 +52,27 @@ Thumbs.db
 hardware/stl/
 hardware/renders/
 esp32/build/
+
+# ── Data hasil olah & dataset GT kecil yang dirujuk QR code naskah Bab 4 ─────
+!files/output/
+files/output/*
+!files/output/*.csv
+!files/output/*.json
+!dataset_gt/*.jpg
+!gt/*.png
+
+# Web dashboard (sinkron dari Pi ~/web_aquaponik/dist)
+web/local-config.js
+web/node_modules/
+web/dist/
+web/captures/
+web/aquaponik.glb
+web/latest_snapshot.jpg
+web/growth/cycle_*/
+web/growth/ecofarm_videos/
+web/*firebase-adminsdk*.json
+!web/*.png
+!web/gallery/*.png
+!web/src/assets/*.png
+!web/src/assets/**/*.png
+!web/textures/*.jpg

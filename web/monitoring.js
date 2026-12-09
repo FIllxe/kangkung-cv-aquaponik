@@ -1,4 +1,4 @@
-/* Dashboard Monitor Kangkung Live — logika tampilan (vanilla JS, tanpa build).
+/* Dashboard Monitor Tanaman Live — logika tampilan (vanilla JS, tanpa build).
  *
  * Sumber data: Firestore collection `bed_readings` yang di-push Raspberry Pi
  * tiap +-10 menit (skema: docs/SKEMA_FIREBASE_BED_READINGS.md). Dashboard ini
@@ -9,7 +9,7 @@
  *   - DEMO : `?demo=1`, atau config belum diisi / SDK gagal dimuat (offline).
  */
 
-// ── Konstanta: disalin dari files/kangkung_cv.py agar tampilan = hasil backend ─
+// ── Konstanta: disalin dari modul visi komputer tanaman (files/kangkung_cv.py) agar tampilan = hasil backend ─
 const GRID_ROWS = 4;
 const GRID_COLS = 6;
 const STATUS = {
@@ -219,22 +219,26 @@ function buatDemo() {
 // ── Indikator koneksi & notifikasi ───────────────────────────────────────────
 function setBadge(kelas, teks) {
   const b = $("connBadge");
+  if (!b) return;
   b.className = `badge ${kelas}`;
   b.textContent = teks;
 }
 
 function tampilkanNotice(pesan) {
   const n = $("notice");
+  if (!n) return;
   n.textContent = pesan;
   n.classList.remove("hidden");
 }
 
 function sembunyikanNotice() {
-  $("notice").classList.add("hidden");
+  const n = $("notice");
+  if (n) n.classList.add("hidden");
 }
 
 // ── Kartu ringkasan ──────────────────────────────────────────────────────────
 function renderRingkasan(p) {
+  if (!$("covRata")) return;
   $("covRata").textContent = fmt(p.coverage_rata, 1);
   $("covStd").textContent = `simpangan baku ${fmt(p.coverage_std, 1)}% `
     + `· ${p.zona_terisi}/24 zona terbaca`;
@@ -279,6 +283,7 @@ function renderRingkasan(p) {
 // ── Legenda ──────────────────────────────────────────────────────────────────
 function renderLegendaStatus() {
   const box = $("legendStatus");
+  if (!box) return;
   box.replaceChildren();
   for (const [k, v] of Object.entries(STATUS)) {
     const s = el("span");
@@ -291,6 +296,7 @@ function renderLegendaStatus() {
 
 function renderLegendaKesehatan() {
   const box = $("legendKes");
+  if (!box) return;
   box.replaceChildren();
   for (const v of Object.values(KESEHATAN)) {
     const s = el("span");
@@ -431,6 +437,8 @@ function tampilkanDetailZona(id) {
   const p = payloadSaatIni;
   const z = p && p.zona[id];
   const box = $("zoneDetail");
+  if (!box) return;
+  box.classList.remove("hidden");
   if (!z) {
     box.textContent = `Zona ${id}: data belum tersedia.`;
     return;
@@ -472,6 +480,7 @@ function tampilkanDetailZona(id) {
 
 // ── Distribusi status zona & kesehatan daun ──────────────────────────────────
 function isiBar(box, data, palet) {
+  if (!box) return;
   const total = GRID_ROWS * GRID_COLS;
   box.replaceChildren();
   for (const [k, gaya] of Object.entries(palet)) {
@@ -498,13 +507,17 @@ function renderDistribusi(p) {
 // ── Rekomendasi & input fuzzy pompa ──────────────────────────────────────────
 function renderRekomendasi(p) {
   const teks = (p.rekomendasi || "").trim();
-  $("rekomendasi").textContent = teks
-    || (p.zona_siap_panen > 0
-      ? `${p.zona_siap_panen} zona sudah masuk fase siap/harus panen.`
-      : "Belum ada zona yang masuk fase siap panen.");
+  const rekEl = $("rekomendasi");
+  if (rekEl) {
+    rekEl.textContent = teks
+      || (p.zona_siap_panen > 0
+        ? `${p.zona_siap_panen} zona sudah masuk fase siap/harus panen.`
+        : "Belum ada zona yang masuk fase siap panen.");
+  }
 
   const f = p.fuzzy_input || {};
   const box = $("fuzzy");
+  if (!box) return;
   box.replaceChildren();
   const chip = (label, nilai) => {
     const c = el("span", "chip");
@@ -525,6 +538,7 @@ function renderRekomendasi(p) {
 // ── Zona perlu perhatian ─────────────────────────────────────────────────────
 function renderAlert(p) {
   const box = $("alertList");
+  if (!box) return;
   box.replaceChildren();
 
   const penting = [];
@@ -557,36 +571,314 @@ function renderAlert(p) {
   }
 }
 
-// ── Snapshot terakhir ────────────────────────────────────────────────────────
+// ── Modul Filter Warna Daun (Hijau, Kuning, Coklat) ─────────────────────────
+let filterWarnaDaunSaatIni = "all"; // 'all' | 'green' | 'yellow' | 'brown'
+
+function gambarGridBersihDiCanvas(ctx, w, h, ptsNorm, zonaObj) {
+  if (!Array.isArray(ptsNorm) || ptsNorm.length !== 4) return;
+  const pts = ptsNorm.map(([nx, ny]) => [nx * w, ny * h]);
+  const [tl, tr, br, bl] = pts;
+  const interp = (u, v) => [
+    (1 - u) * (1 - v) * tl[0] + u * (1 - v) * tr[0] + u * v * br[0] + (1 - u) * v * bl[0],
+    (1 - u) * (1 - v) * tl[1] + u * (1 - v) * tr[1] + u * v * br[1] + (1 - u) * v * bl[1],
+  ];
+
+  ctx.save();
+  const rows = 4;
+  const cols = 6;
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const p00 = interp(c / cols, r / rows);
+      const p10 = interp((c + 1) / cols, r / rows);
+      const p11 = interp((c + 1) / cols, (r + 1) / rows);
+      const p01 = interp(c / cols, (r + 1) / rows);
+      ctx.beginPath();
+      ctx.moveTo(p00[0], p00[1]);
+      ctx.lineTo(p10[0], p10[1]);
+      ctx.lineTo(p11[0], p11[1]);
+      ctx.lineTo(p01[0], p01[1]);
+      ctx.closePath();
+      ctx.stroke();
+
+      if (zonaObj) {
+        const zid = `R${r + 1}C${c + 1}`;
+        const z = zonaObj[zid];
+        if (z && z.coverage !== undefined) {
+          const cx = (p00[0] + p10[0] + p11[0] + p01[0]) / 4;
+          const cy = (p00[1] + p10[1] + p11[1] + p01[1]) / 4;
+          const label = `${Math.round(Number(z.coverage))}%`;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+          ctx.strokeText(label, cx, cy);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(label, cx, cy);
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+        }
+      }
+    }
+  }
+
+  // Border polygon kuning tebal + 4 titik sudut hijau (tidak ikut terfilter)
+  ctx.beginPath();
+  ctx.moveTo(tl[0], tl[1]);
+  ctx.lineTo(tr[0], tr[1]);
+  ctx.lineTo(br[0], br[1]);
+  ctx.lineTo(bl[0], bl[1]);
+  ctx.closePath();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ffff00";
+  ctx.stroke();
+
+  pts.forEach(([px, py]) => {
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#00ff00";
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function terapkanFilterWarnaDaun(imgEl, canvasEl, modeWarna, badgeEl) {
+  if (!imgEl || !canvasEl) return;
+
+  const updateBadgeUI = (txt, col) => {
+    if (!badgeEl) return;
+    const textEl = badgeEl.querySelector(".stats-text") || badgeEl;
+    const dotEl = badgeEl.querySelector(".stats-dot") || badgeEl.querySelector(".dot-status");
+    textEl.textContent = txt;
+    if (dotEl) {
+      dotEl.style.background = col;
+      dotEl.style.boxShadow = `0 0 6px ${col}`;
+    }
+  };
+
+  if (modeWarna === "all") {
+    canvasEl.classList.add("hidden");
+    canvasEl.style.display = "none";
+    imgEl.classList.remove("hidden");
+    imgEl.style.display = "block";
+    updateBadgeUI("Normal · Full RGB", "#38bdf8");
+    return;
+  }
+
+  const isGalleryPhoto = imgEl.src && imgEl.src.includes("captures/");
+  const cleanSrcImg = (!isGalleryPhoto && window._lastCleanImg && window._lastCleanImg.complete && window._lastCleanImg.naturalWidth > 0)
+    ? window._lastCleanImg
+    : imgEl;
+
+  if (!cleanSrcImg.complete || cleanSrcImg.naturalWidth === 0) {
+    cleanSrcImg.onload = () => terapkanFilterWarnaDaun(imgEl, canvasEl, modeWarna, badgeEl);
+    return;
+  }
+
+  const w = cleanSrcImg.naturalWidth || 960;
+  const h = cleanSrcImg.naturalHeight || 540;
+  canvasEl.width = w;
+  canvasEl.height = h;
+
+  const ctx = canvasEl.getContext("2d");
+  ctx.drawImage(cleanSrcImg, 0, 0, w, h);
+
+  let imgData;
+  try {
+    imgData = ctx.getImageData(0, 0, w, h);
+  } catch (err) {
+    console.warn("[FILTER-WARNA] Akses piksel canvas dibatasi browser (CORS):", err);
+    canvasEl.classList.add("hidden");
+    canvasEl.style.display = "none";
+    imgEl.classList.remove("hidden");
+    imgEl.style.display = "block";
+    let pctFallback = "0.0";
+    if (window._lastVisionMetrics) {
+      if (modeWarna === "green") pctFallback = Number(window._lastVisionMetrics.green_pct || 0).toFixed(1);
+      else if (modeWarna === "yellow") pctFallback = Number(window._lastVisionMetrics.yellow_pct || 0).toFixed(1);
+      else if (modeWarna === "brown") pctFallback = Number(window._lastVisionMetrics.brown_pct || 0).toFixed(1);
+    }
+    const label = modeWarna === "green" ? "Hijau Sehat" : (modeWarna === "yellow" ? "Klorosis" : "Nekrosis");
+    const col = modeWarna === "green" ? "#22c55e" : (modeWarna === "yellow" ? "#f59e0b" : "#ea580c");
+    updateBadgeUI(`${label}: ${pctFallback}% kanopi`, col);
+    return;
+  }
+
+  const d = imgData.data;
+  const usingBakedFallback = (cleanSrcImg === imgEl);
+  let matchCount = 0;
+  let totalLeafCount = 0;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const pxIdx = i >> 2;
+    const py = Math.floor(pxIdx / w);
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const delta = max - min;
+    let hue = 0;
+    if (delta > 0) {
+      if (max === r) hue = ((g - b) / delta) % 6;
+      else if (max === g) hue = (b - r) / delta + 2;
+      else hue = (r - g) / delta + 4;
+      hue = Math.round(hue * 60);
+      if (hue < 0) hue += 360;
+    }
+    const sat = max === 0 ? 0 : delta / max;
+    const val = max / 255;
+
+    // Bila memakai gambar baked (mis. foto arsip galeri), pertahankan garis grid putih & bar HUD
+    if (usingBakedFallback) {
+      const isHudBar = (py < 35 || py > h - 31);
+      const isGridLine = (sat < 0.16 && val > 0.78);
+      if (isHudBar || isGridLine) {
+        continue;
+      }
+    }
+
+    // Klasifikasi spektrum warna daun kangkung
+    const isGreen = (hue >= 65 && hue <= 170 && sat >= 0.18 && val >= 0.18);
+    const isYellow = (hue >= 32 && hue < 65 && sat >= 0.22 && val >= 0.25);
+    const isBrown = ((hue >= 10 && hue < 32) && sat >= 0.20 && val >= 0.12 && val <= 0.75);
+
+    if (isGreen || isYellow || isBrown) {
+      totalLeafCount++;
+    }
+
+    let isTarget = false;
+    if (modeWarna === "green") isTarget = isGreen;
+    else if (modeWarna === "yellow") isTarget = isYellow;
+    else if (modeWarna === "brown") isTarget = isBrown;
+
+    if (isTarget) {
+      matchCount++;
+      // Sorot piksel target dengan saturasi & kecerahan optimal
+      d[i] = Math.min(255, Math.round(r * 1.25));
+      d[i + 1] = Math.min(255, Math.round(g * 1.25));
+      d[i + 2] = Math.min(255, Math.round(b * 1.25));
+    } else {
+      // Redupkan piksel non-target menjadi grayscale redup
+      const gray = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+      const dim = Math.round(gray * 0.26);
+      d[i] = dim;
+      d[i + 1] = dim;
+      d[i + 2] = dim;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+
+  // Gambar ulang grid 4x6 + border kuning + coverage % di atas hasil filter agar tidak ikut terfilter
+  if (!isGalleryPhoto && window._lastVisionPts) {
+    gambarGridBersihDiCanvas(ctx, w, h, window._lastVisionPts, window._lastVisionZona);
+  }
+
+  canvasEl.classList.remove("hidden");
+  canvasEl.style.display = "block";
+  imgEl.classList.add("hidden");
+  imgEl.style.display = "none";
+
+  let pct = totalLeafCount > 0 ? (matchCount / totalLeafCount * 100).toFixed(1) : null;
+  if ((pct === null || pct === "0.0") && window._lastVisionMetrics) {
+    if (modeWarna === "green") pct = Number(window._lastVisionMetrics.green_pct || 0).toFixed(1);
+    else if (modeWarna === "yellow") pct = Number(window._lastVisionMetrics.yellow_pct || 0).toFixed(1);
+    else if (modeWarna === "brown") pct = Number(window._lastVisionMetrics.brown_pct || 0).toFixed(1);
+  }
+  pct = pct || "0.0";
+
+  if (modeWarna === "green") {
+    updateBadgeUI(`Hijau Sehat: ${pct}% kanopi`, "#22c55e");
+  } else if (modeWarna === "yellow") {
+    updateBadgeUI(`Klorosis (Kuning): ${pct}% kanopi`, "#f59e0b");
+  } else if (modeWarna === "brown") {
+    updateBadgeUI(`Nekrosis (Cokelat): ${pct}% kanopi`, "#ea580c");
+  }
+}
+
+function jalankanFilterWarnaSemua(modeWarna) {
+  filterWarnaDaunSaatIni = modeWarna;
+  // View 1 / Dashboard Pengelola
+  terapkanFilterWarnaDaun(
+    $("dashSnapshot"),
+    $("dashFilterCanvas"),
+    modeWarna,
+    $("dashFilterStatsBadge")
+  );
+  // View 2 (Peta 24-Zona)
+  terapkanFilterWarnaDaun(
+    $("snapshot"),
+    $("liveFilterCanvas"),
+    modeWarna,
+    $("liveFilterStatsBadge")
+  );
+}
+
+function dapatkanUrlFotoMonitoring() {
+  const token = CAMERA_TOKEN;
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/cam/vision.jpg?token=${token}`;
+  }
+  const host = getCameraHost();
+  if (host.startsWith("http://") || host.startsWith("https://")) {
+    const cleanHost = host.split("?")[0].replace(/\/+$/, "");
+    return `${cleanHost}/vision.jpg?token=${token}`;
+  }
+  return `http://${host}:${CAMERA_PORT}/vision.jpg?token=${token}`;
+}
+
+// ── Snapshot monitoring terakhir (sinkron di semua dashboard) ─────────────────
+let terakhirRenderSnapshotMs = 0;
+let terakhirManualCaptureMs = 0;
+
 function renderSnapshot(p) {
+  if (modeKameraSaatIni === "streaming") return;
+  if (Date.now() - terakhirManualCaptureMs < 30000) return;
   const imgs = [$("snapshot"), $("dashSnapshot")].filter(Boolean);
   const notes = [$("snapshotNote"), $("dashSnapshotNote")].filter(Boolean);
-  const rawUrl = p && p.snapshot_url ? p.snapshot_url : "latest_snapshot.jpg";
+  
+  let rawUrl;
+  if (p && p.snapshot_url) {
+    rawUrl = p.snapshot_url;
+  } else {
+    rawUrl = dapatkanUrlFotoMonitoring();
+  }
 
-  imgs.forEach((img) => {
-    img.classList.remove("hidden");
-    img.style.display = "block";
-    img.onload = () => {
-      img.classList.remove("hidden");
-      img.style.display = "block";
-    };
-    img.onerror = () => {
-      if (!img.src.includes("latest_snapshot.jpg")) {
-        img.src = "latest_snapshot.jpg";
-      }
-    };
-    if (rawUrl.startsWith("data:")) {
-      img.src = rawUrl;
-    } else {
-      img.src = `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}_=${Date.now()}`;
-    }
-  });
+  if (modeKameraSaatIni !== "streaming") {
+    const sep = rawUrl.includes("?") ? "&" : "?";
+    const finalUrl = rawUrl.startsWith("data:") ? rawUrl : `${rawUrl}${sep}_t=${Date.now()}`;
+
+    imgs.forEach((img) => {
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (modeKameraSaatIni === "streaming") return;
+        if (filterWarnaDaunSaatIni !== "all") {
+          jalankanFilterWarnaSemua(filterWarnaDaunSaatIni);
+        } else {
+          img.classList.remove("hidden");
+          img.style.display = "block";
+          const cv = img.id === "dashSnapshot" ? $("dashFilterCanvas") : $("liveFilterCanvas");
+          if (cv) {
+            cv.classList.add("hidden");
+            cv.style.display = "none";
+          }
+        }
+      };
+      img.onerror = () => {
+        if (!img.src.includes("latest_snapshot.jpg")) {
+          img.src = `latest_snapshot.jpg?_t=${Date.now()}`;
+        }
+      };
+      img.src = finalUrl;
+    });
+  }
 
   notes.forEach((note) => {
     if (p && p.timestamp) {
-      note.textContent = `Diambil ${waktuRelatif(p.timestamp)} · doc ${p.doc_id || "–"}`;
+      note.textContent = `Diambil ${waktuRelatif(p.timestamp)} · 1920×1080 · Grid Adaptif Kontinu`;
     } else {
-      note.textContent = "Snapshot acuan bed kangkung.";
+      note.textContent = "Foto Monitoring AI Real-time · Grid Adaptif Kontinu · 1920×1080";
     }
   });
 }
@@ -594,16 +886,25 @@ function renderSnapshot(p) {
 // ── Grafik riwayat coverage (canvas, tanpa library) ──────────────────────────
 let titikGrafik = [];
 
-function gambarGrafik(riwayat) {
-  const cv = $("chart");
-  const dpr = window.devicePixelRatio || 1;
-  const W = cv.clientWidth || 480;
-  const H = 160;
+function siapkanCanvas(cv, tinggiCss) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const wrapW = cv.parentElement ? cv.parentElement.clientWidth : 0;
+  const W = Math.max(240, wrapW || cv.clientWidth || 320);
+  cv.style.width = "100%";
+  cv.style.maxWidth = "100%";
+  cv.style.height = `${tinggiCss}px`;
   cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
+  cv.height = Math.round(tinggiCss * dpr);
   const g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H);
+  g.clearRect(0, 0, W, tinggiCss);
+  return { g, W, H: tinggiCss };
+}
+
+function gambarGrafik(riwayat) {
+  const cv = $("chart");
+  if (!cv) return;
+  const { g, W, H } = siapkanCanvas(cv, 160);
 
   const pad = { k: 32, t: 12, b: 22 };
   const plotW = Math.max(10, W - pad.k - 10);
@@ -657,23 +958,30 @@ function gambarGrafik(riwayat) {
   g.fillText(akhir, pad.k + plotW - g.measureText(akhir).width, pad.t + plotH + 4);
 }
 
-$("chart").addEventListener("mousemove", (ev) => {
-  const tip = $("chartTip");
-  if (!titikGrafik.length) return;
-  const rect = $("chart").getBoundingClientRect();
-  const x = ev.clientX - rect.left;
-  let dekat = titikGrafik[0];
-  for (const t of titikGrafik) {
-    if (Math.abs(t.x - x) < Math.abs(dekat.x - x)) dekat = t;
-  }
-  tip.textContent = `${fmt(dekat.p.coverage_rata, 1)}% · `
-    + new Date(dekat.p.timestamp).toLocaleString("id-ID");
-  tip.style.left = `${dekat.x}px`;
-  tip.style.top = `${dekat.y}px`;
-  tip.classList.remove("hidden");
-});
+const chartCanvasEl = $("chart");
+if (chartCanvasEl) {
+  chartCanvasEl.addEventListener("mousemove", (ev) => {
+    const tip = $("chartTip");
+    if (!tip || !titikGrafik.length) return;
+    const rect = chartCanvasEl.getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    let dekat = titikGrafik[0];
+    for (const t of titikGrafik) {
+      if (Math.abs(t.x - x) < Math.abs(dekat.x - x)) dekat = t;
+    }
+    tip.textContent = `${fmt(dekat.p.coverage_rata, 1)}% · `
+      + new Date(dekat.p.timestamp).toLocaleString("id-ID");
+    tip.style.left = `${dekat.x}px`;
+    tip.style.top = `${dekat.y}px`;
+    tip.classList.remove("hidden");
+  });
 
-$("chart").addEventListener("mouseleave", () => $("chartTip").classList.add("hidden"));
+  chartCanvasEl.addEventListener("mouseleave", () => {
+    const tip = $("chartTip");
+    if (tip) tip.classList.add("hidden");
+  });
+}
+
 window.addEventListener("resize", () => {
   if (window.riwayatSaatIni) gambarGrafik(window.riwayatSaatIni);
 });
@@ -683,9 +991,15 @@ function tampilkanSemua(payload, riwayat) {
   window.riwayatSaatIni = riwayat;
   const p = payload;
 
-  $("deviceLine").textContent = `perangkat ${p.device_id} · mode ${p.mode}`
-    + (p.doc_id ? ` · doc ${p.doc_id}` : "");
-  $("lastUpdate").textContent = `update ${waktuRelatif(p.timestamp)}`;
+  const devLine = $("deviceLine");
+  if (devLine) {
+    devLine.textContent = `perangkat ${p.device_id} · mode ${p.mode}`
+      + (p.doc_id ? ` · doc ${p.doc_id}` : "");
+  }
+  const lastUpd = $("lastUpdate");
+  if (lastUpd) {
+    lastUpd.textContent = `update ${waktuRelatif(p.timestamp)}`;
+  }
 
   renderRingkasan(p);
   renderHeatmap(p);
@@ -698,6 +1012,7 @@ function tampilkanSemua(payload, riwayat) {
 }
 
 function tampilkanDashboard(p) {
+  if (!$(`sysStatus`)) return;
   // ── Status Sistem ──
   const isLive = p.mode === "PI-LIVE" || p.mode === "TEST-FOTO";
   const st = p.mode === "TEST-FOTO" ? "UJI FOTO" : (p.mode === "PI-LIVE" ? "ONLINE" : "OFFLINE / DEMO");
@@ -720,20 +1035,19 @@ function tampilkanDashboard(p) {
 
   // ── Suhu Raspberry Pi ──
   const suhu = p.suhu_pi_c;
-  $(`dashSuhu`).textContent = fmt(suhu, 1);
-  const suhuNote = $(`dashSuhuNote`);
-  if (!Number.isFinite(suhu)) {
-    suhuNote.textContent = "suhu tidak tersedia";
-    suhuNote.style.color = "";
-  } else if (suhu >= SUHU.waspada) {
-    suhuNote.textContent = "panas — risiko thermal guard";
-    suhuNote.style.color = "#e74c3c";
-  } else if (suhu >= SUHU.aman) {
-    suhuNote.textContent = "perlu perhatian (ventilasi)";
-    suhuNote.style.color = "#f39c12";
-  } else {
-    suhuNote.textContent = "aman (ambang 75 °C)";
-    suhuNote.style.color = "";
+  if (Number.isFinite(suhu)) {
+    $(`dashSuhu`).textContent = fmt(suhu, 1);
+    const suhuNote = $(`dashSuhuNote`);
+    if (suhu >= SUHU.waspada) {
+      suhuNote.textContent = "panas — risiko thermal guard";
+      suhuNote.style.color = "#e74c3c";
+    } else if (suhu >= SUHU.aman) {
+      suhuNote.textContent = "perlu perhatian (ventilasi)";
+      suhuNote.style.color = "#f39c12";
+    } else {
+      suhuNote.textContent = "aman (ambang 75 °C)";
+      suhuNote.style.color = "";
+    }
   }
 
   // ── Distribusi Status Zona ──
@@ -761,6 +1075,7 @@ function tampilkanDashboard(p) {
 
 function renderDistribusiDashboard(idBox, data, palet, idLegend) {
   const box = $(idBox);
+  if (!box) return;
   box.replaceChildren();
   const total = GRID_ROWS * GRID_COLS;
   for (const [k, gaya] of Object.entries(palet)) {
@@ -784,6 +1099,7 @@ function renderDistribusiDashboard(idBox, data, palet, idLegend) {
 
   // Legend
   const leg = $(idLegend);
+  if (!leg) return;
   leg.replaceChildren();
   for (const [k, gaya] of Object.entries(palet)) {
     const s = el(`span`);
@@ -832,70 +1148,135 @@ function jalankanDemo(alasan) {
   }, 60000);
 }
 
-// ── Fast REST Pre-fetch (menampilkan data & snapshot instan tanpa menunggu WebSocket) ──
+function parseFirestoreField(f) {
+  if (!f) return null;
+  if ("stringValue" in f) return f.stringValue;
+  if ("doubleValue" in f) return f.doubleValue;
+  if ("integerValue" in f) return Number(f.integerValue);
+  if ("booleanValue" in f) return f.booleanValue;
+  if ("nullValue" in f) return null;
+  if ("mapValue" in f) {
+    const obj = {};
+    for (const [k, v] of Object.entries(f.mapValue.fields || {})) obj[k] = parseFirestoreField(v);
+    return obj;
+  }
+  if ("arrayValue" in f) return (f.arrayValue.values || []).map(parseFirestoreField);
+  return null;
+}
+
+function docFirestoreKeObj(d) {
+  const obj = {};
+  for (const [k, v] of Object.entries(d.fields || {})) obj[k] = parseFirestoreField(v);
+  const parts = (d.name || "").split("/");
+  obj.doc_id = obj.doc_id || parts[parts.length - 1];
+  return obj;
+}
+
+function gabungRiwayat(riwayatLama, terbaru) {
+  const daftar = Array.isArray(riwayatLama) ? riwayatLama.slice() : [];
+  if (!terbaru) return daftar;
+  const item = {
+    timestamp: terbaru.timestamp,
+    coverage_rata: Number.isFinite(Number(terbaru.coverage_rata)) ? Number(terbaru.coverage_rata) : null,
+    doc_id: terbaru.doc_id || null,
+  };
+  const idx = daftar.findIndex((p) =>
+    (item.doc_id && p.doc_id === item.doc_id)
+    || (item.timestamp && p.timestamp === item.timestamp)
+  );
+  if (idx >= 0) daftar[idx] = item;
+  else daftar.push(item);
+
+  daftar.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
+  if (daftar.length > MAKS_RIWAYAT) daftar.splice(0, daftar.length - MAKS_RIWAYAT);
+  return daftar;
+}
+
+async function fetchDenganTimeout(url, options = {}, timeoutMs = 7000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── Fast REST Pre-fetch (1 dokumen penuh + proyeksi riwayat ringan tanpa gambar base64) ──
 async function muatAwalREST(cfg, namaKoleksi) {
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: namaKoleksi }],
-          orderBy: [{ field: { fieldPath: "timestamp" }, direction: "DESCENDING" }],
-          limit: 25,
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery`;
+    const bodyLatest = JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: namaKoleksi }],
+        orderBy: [{ field: { fieldPath: "timestamp" }, direction: "DESCENDING" }],
+        limit: 1,
+      },
+    });
+    const bodyHistory = JSON.stringify({
+      structuredQuery: {
+        select: {
+          fields: [
+            { fieldPath: "timestamp" },
+            { fieldPath: "coverage_rata" },
+          ],
         },
-      }),
+        from: [{ collectionId: namaKoleksi }],
+        orderBy: [{ field: { fieldPath: "timestamp" }, direction: "DESCENDING" }],
+        limit: 60,
+      },
     });
-    if (!res.ok) return false;
-    const data = await res.json();
-    const rawDocs = data.filter((item) => item.document).map((item) => item.document);
-    if (!rawDocs.length) return false;
+    const ctrlUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/device_control/pi-bed-01`;
 
-    const parseField = (f) => {
-      if (!f) return null;
-      if ("stringValue" in f) return f.stringValue;
-      if ("doubleValue" in f) return f.doubleValue;
-      if ("integerValue" in f) return Number(f.integerValue);
-      if ("booleanValue" in f) return f.booleanValue;
-      if ("nullValue" in f) return null;
-      if ("mapValue" in f) {
-        const obj = {};
-        for (const [k, v] of Object.entries(f.mapValue.fields || {})) obj[k] = parseField(v);
-        return obj;
-      }
-      if ("arrayValue" in f) return (f.arrayValue.values || []).map(parseField);
-      return null;
-    };
+    // Cek IP LAN kamera secara paralel tanpa memblokir render utama
+    fetchDenganTimeout(ctrlUrl, {}, 5000)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((ctrl) => {
+        if (ctrl && ctrl.fields) {
+          if (ctrl.fields.lan_ip?.stringValue) window._cloudCameraLanIp = ctrl.fields.lan_ip.stringValue;
+          if (ctrl.fields.stream_url_lan?.stringValue) window._cloudCameraLanUrl = ctrl.fields.stream_url_lan.stringValue;
+        }
+      })
+      .catch(() => {});
 
-    const semua = rawDocs.map((d) => {
-      const obj = {};
-      for (const [k, v] of Object.entries(d.fields || {})) obj[k] = parseField(v);
-      const parts = (d.name || "").split("/");
-      obj.doc_id = obj.doc_id || parts[parts.length - 1];
-      return lengkapiPayload(obj);
-    });
+    const [resLatest, resHist] = await Promise.all([
+      fetchDenganTimeout(queryUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: bodyLatest,
+      }, 7000),
+      fetchDenganTimeout(queryUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: bodyHistory,
+      }, 7000).catch(() => null),
+    ]);
 
-    if (semua.length > 0) {
-      const terbaru = semua[0];
-      const riwayat = semua.slice().reverse();
-      tampilkanSemua(terbaru, riwayat);
-      sembunyikanNotice();
-      setBadge("badge-live", "LIVE");
+    if (!resLatest || !resLatest.ok) return false;
+    const dataLatest = await resLatest.json();
+    const latestDocs = dataLatest.filter((item) => item.document).map((item) => item.document);
+    if (!latestDocs.length) return false;
 
-      // Cek apakah ada IP LAN tersimpan di device_control
-      try {
-        const ctrlUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/device_control/pi-bed-01`;
-        fetch(ctrlUrl).then((r) => r.json()).then((ctrl) => {
-          if (ctrl && ctrl.fields) {
-            if (ctrl.fields.lan_ip?.stringValue) window._cloudCameraLanIp = ctrl.fields.lan_ip.stringValue;
-            if (ctrl.fields.stream_url_lan?.stringValue) window._cloudCameraLanUrl = ctrl.fields.stream_url_lan.stringValue;
-          }
-        }).catch(() => {});
-      } catch (err) {}
-
-      return true;
+    const terbaru = lengkapiPayload(docFirestoreKeObj(latestDocs[0]));
+    let riwayat = [];
+    if (resHist && resHist.ok) {
+      const dataHist = await resHist.json();
+      const histDocs = dataHist.filter((item) => item.document).map((item) => item.document);
+      riwayat = histDocs.map((d) => {
+        const obj = docFirestoreKeObj(d);
+        return {
+          timestamp: obj.timestamp || new Date().toISOString(),
+          coverage_rata: Number.isFinite(Number(obj.coverage_rata)) ? Number(obj.coverage_rata) : null,
+          doc_id: obj.doc_id || null,
+        };
+      }).reverse();
     }
+    riwayat = gabungRiwayat(riwayat, terbaru);
+
+    tampilkanSemua(terbaru, riwayat);
+    sembunyikanNotice();
+    setBadge("badge-live", "LIVE");
+    return true;
   } catch (e) {
     console.warn("[REST] Fast pre-fetch gagal:", e);
   }
@@ -913,8 +1294,8 @@ async function mulaiLive() {
   const namaKoleksi = window.FIREBASE_COLLECTION || "bed_readings";
   setBadge("badge-wait", "MENGHUBUNGKAN…");
 
-  // Jalankan fast pre-fetch via REST API agar gambar & data langsung muncul instan
-  muatAwalREST(cfg, namaKoleksi);
+  // Selesaikan pre-fetch REST ringan dulu agar tampilan langsung muncul sebelum SDK 527 KB dimuat
+  await muatAwalREST(cfg, namaKoleksi);
 
   let modApp, modFs;
   try {
@@ -935,12 +1316,11 @@ async function mulaiLive() {
     const app = modApp.initializeApp(cfg);
     const db = modFs.getFirestore(app);
 
-    // 144 dokumen terbaru (±24 jam) — cukup untuk kartu terakhir + grafik.
-    // orderBy satu field tidak butuh indeks komposit.
+    // Hanya dengarkan 1 dokumen terbaru via WebSocket agar tidak mengunduh ulang ratusan foto base64.
     const kueri = modFs.query(
       modFs.collection(db, namaKoleksi),
       modFs.orderBy("timestamp", "desc"),
-      modFs.limit(MAKS_RIWAYAT),
+      modFs.limit(1),
     );
 
     modFs.onSnapshot(kueri, (snap) => {
@@ -952,9 +1332,8 @@ async function mulaiLive() {
         }
         return;
       }
-      const semua = snap.docs.map((d) => lengkapiPayload({ ...d.data(), doc_id: d.id }));
-      const terbaru = semua[0];                       // desc -> indeks 0 = terbaru
-      const riwayat = semua.slice().reverse();        // kronologis untuk grafik
+      const terbaru = lengkapiPayload({ ...snap.docs[0].data(), doc_id: snap.docs[0].id });
+      const riwayat = gabungRiwayat(window.riwayatSaatIni, terbaru);
 
       tampilkanSemua(terbaru, riwayat);
       sembunyikanNotice();
@@ -1019,17 +1398,37 @@ function init() {
 
 const DEFAULT_TAILSCALE_IP = "100.123.187.56";
 const CAMERA_PORT = 8787;
-const CAMERA_TOKEN = "iPcqot-pKrDzvImXynH_QDfq";
+const CAMERA_TOKEN = (window.CAMERA_CONFIG && window.CAMERA_CONFIG.token) || "";
 const DEFAULT_STREAM_TIMEOUT = 300; // 5 menit (300 detik)
 
-let modeKameraSaatIni = "monitoring";
+let modeKameraSaatIni = "capture";
 let streamTimerId = null;
 let streamDetikSisa = DEFAULT_STREAM_TIMEOUT;
+
+let streamLoadPollId = null;
+
+function shouldUseCameraProxy() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const qCam = urlParams.get("cam_ip") || urlParams.get("cam");
+  if (qCam) return false;
+
+  const saved = localStorage.getItem("aquaponic_camera_host");
+  if (window.location.protocol === "https:") {
+    // Pada HTTPS (Tailscale Funnel), wajib memakai proxy /cam kecuali user mengisi URL https:// khusus
+    return !(saved && saved.trim().startsWith("https://"));
+  }
+  if (saved && saved.trim()) return false;
+  return window.location.port === "8080";
+}
 
 function getCameraHost() {
   const urlParams = new URLSearchParams(window.location.search);
   const qCam = urlParams.get("cam_ip") || urlParams.get("cam");
   if (qCam) return qCam.trim();
+
+  if (shouldUseCameraProxy()) {
+    return `${window.location.host}/cam`;
+  }
 
   const saved = localStorage.getItem("aquaponic_camera_host");
   if (saved) return saved.trim();
@@ -1046,6 +1445,9 @@ function getCameraHost() {
 }
 
 function getCameraStreamUrl() {
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/cam/stream.mjpg?token=${CAMERA_TOKEN}`;
+  }
   const host = getCameraHost();
   if (host.startsWith("http://") || host.startsWith("https://")) {
     return host.includes("token=") ? host : `${host}/stream.mjpg?token=${CAMERA_TOKEN}`;
@@ -1053,13 +1455,84 @@ function getCameraStreamUrl() {
   return `http://${host}:${CAMERA_PORT}/stream.mjpg?token=${CAMERA_TOKEN}`;
 }
 
+function getCameraVisionJpgUrl() {
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/latest_snapshot.jpg`;
+  }
+  const host = getCameraHost();
+  if (host.startsWith("http://") || host.startsWith("https://")) {
+    const base = host.replace(/\/stream\.mjpg.*$/i, "").replace(/\/$/, "");
+    return `${base}/vision.jpg?token=${CAMERA_TOKEN}`;
+  }
+  return `http://${host}:${CAMERA_PORT}/vision.jpg?token=${CAMERA_TOKEN}`;
+}
+
+function getCameraVisionJsonUrl() {
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/cam/vision?token=${CAMERA_TOKEN}`;
+  }
+  const host = getCameraHost();
+  if (host.startsWith("http://") || host.startsWith("https://")) {
+    const base = host.replace(/\/stream\.mjpg.*$/i, "").replace(/\/$/, "");
+    return `${base}/vision?token=${CAMERA_TOKEN}`;
+  }
+  return `http://${host}:${CAMERA_PORT}/vision?token=${CAMERA_TOKEN}`;
+}
+
+function getCameraCaptureJsonUrl() {
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/cam/capture?token=${CAMERA_TOKEN}`;
+  }
+  const host = getCameraHost();
+  if (host.startsWith("http://") || host.startsWith("https://")) {
+    const base = host.replace(/\/stream\.mjpg.*$/i, "").replace(/\/$/, "");
+    return `${base}/capture?token=${CAMERA_TOKEN}`;
+  }
+  return `http://${host}:${CAMERA_PORT}/capture?token=${CAMERA_TOKEN}`;
+}
+
+function getCameraCleanVisionJpgUrl() {
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/cam/clean_vision.jpg?token=${CAMERA_TOKEN}`;
+  }
+  const host = getCameraHost();
+  if (host.startsWith("http://") || host.startsWith("https://")) {
+    const base = host.replace(/\/stream\.mjpg.*$/i, "").replace(/\/$/, "");
+    return `${base}/clean_vision.jpg?token=${CAMERA_TOKEN}`;
+  }
+  return `http://${host}:${CAMERA_PORT}/clean_vision.jpg?token=${CAMERA_TOKEN}`;
+}
+
+function getCameraStopUrl() {
+  if (shouldUseCameraProxy()) {
+    return `${window.location.origin}/cam/stop?token=${CAMERA_TOKEN}`;
+  }
+  const host = getCameraHost();
+  if (host.startsWith("http://") || host.startsWith("https://")) {
+    const base = host.replace(/\/stream\.mjpg.*$/i, "").replace(/\/$/, "");
+    return `${base}/stop?token=${CAMERA_TOKEN}`;
+  }
+  return `http://${host}:${CAMERA_PORT}/stop?token=${CAMERA_TOKEN}`;
+}
+
+function hentikanStreamDiPi(keepalive = false) {
+  try {
+    fetch(`${getCameraStopUrl()}&_t=${Date.now()}`, {
+      method: "POST",
+      cache: "no-store",
+      keepalive: Boolean(keepalive),
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 function ubahIpKamera() {
-  const cur = getCameraHost();
+  const cur = localStorage.getItem("aquaponic_camera_host") || "";
   const input = prompt(
     "Pengaturan Alamat Kamera Raspberry Pi:\n\n" +
-    "• Satu WiFi dengan Dosen (Solusi 3): Masukkan IP WiFi Raspberry Pi (misal 10.11.1.xx atau 192.168.x.x)\n" +
-    "• Jarak Jauh via Tailscale VPN: Masukkan 100.123.187.56\n\n" +
-    "Masukkan IP / Host kamera baru:",
+    "• Otomatis Proxy Web / HTTPS Publik: Kosongkan saja (default)\n" +
+    "• Satu WiFi langsung ke port 8787: Masukkan IP WiFi Pi (misal 10.11.1.228)\n" +
+    "• Jarak Jauh via Tailscale langsung: Masukkan 100.123.187.56\n\n" +
+    "Masukkan IP / Host kamera (atau kosongkan untuk mode otomatis):",
     cur
   );
   if (input !== null) {
@@ -1069,7 +1542,7 @@ function ubahIpKamera() {
       tampilkanNotice(`Host kamera diubah ke: ${bersih}`);
     } else {
       localStorage.removeItem("aquaponic_camera_host");
-      tampilkanNotice(`Host kamera di-reset ke default (${DEFAULT_TAILSCALE_IP})`);
+      tampilkanNotice("Host kamera dikembalikan ke mode otomatis (Proxy /cam)");
     }
     setTimeout(sembunyikanNotice, 4000);
     if (modeKameraSaatIni === "streaming") {
@@ -1109,40 +1582,81 @@ function perbaruiUICameraMode(mode) {
   modeKameraSaatIni = mode;
   const isStream = mode === "streaming";
 
-  // Tombol toggle
+  // Tombol toggle: Monitoring (AI) = Live Stream, Capture Image = Foto Proses AI (Grid + Kesiapan Panen)
   const btnMonitors = [$("dashBtnMonitor"), $("liveBtnMonitor")].filter(Boolean);
-  const btnStreams = [$("dashBtnStream"), $("liveBtnStream")].filter(Boolean);
-  btnMonitors.forEach((b) => b.classList.toggle("active", !isStream));
-  btnStreams.forEach((b) => b.classList.toggle("active", isStream));
+  const btnCaptures = [$("dashBtnCapture"), $("liveBtnCapture"), $("dashBtnStream"), $("liveBtnStream")].filter(Boolean);
+  btnMonitors.forEach((b) => b.classList.toggle("active", isStream));
+  btnCaptures.forEach((b) => b.classList.toggle("active", !isStream));
 
-  // Badges timer
+  // Badges timer saat Monitoring (AI) Live Stream aktif
   const badges = [$("dashStreamBadge"), $("liveStreamBadge")].filter(Boolean);
   badges.forEach((b) => b.classList.toggle("hidden", !isStream));
 
+  // Toolbars filter warna daun (hanya aktif saat mode Capture Image foto AI)
+  const filterToolbars = [$("dashColorFilterToolbar"), $("liveColorFilterToolbar")].filter(Boolean);
+  filterToolbars.forEach((tb) => tb.classList.toggle("hidden", isStream));
+
   // Element media
   const snapImgs = [$("dashSnapshot"), $("snapshot")].filter(Boolean);
+  const filterCanvases = [$("dashFilterCanvas"), $("liveFilterCanvas")].filter(Boolean);
   const streamImgs = [$("dashLiveStream"), $("liveVideoPlayer")].filter(Boolean);
   const overlays = [$("dashStreamOverlay"), $("liveStreamOverlay")].filter(Boolean);
+  const isViewActive = (el) => {
+    const view = el.closest(".view");
+    return !view || !view.classList.contains("hidden");
+  };
+
+  if (streamLoadPollId) {
+    clearInterval(streamLoadPollId);
+    streamLoadPollId = null;
+  }
 
   if (isStream) {
     const streamSrc = getCameraStreamUrl();
     const hostInfo = getCameraHost();
+    const cleanTarget = streamSrc.split("?")[0];
 
-    snapImgs.forEach((img) => img.classList.add("hidden"));
-    streamImgs.forEach((img) => {
+    const visibleStreams = streamImgs.filter(isViewActive);
+    const activeTargets = visibleStreams.length ? visibleStreams : (streamImgs.length ? [streamImgs[0]] : []);
+    const inactiveTargets = streamImgs.filter((img) => !activeTargets.includes(img));
+    const visibleOverlays = overlays.filter(isViewActive);
+    const activeOverlays = visibleOverlays.length ? visibleOverlays : overlays;
+
+    snapImgs.forEach((img) => {
+      img.classList.add("hidden");
+      img.style.display = "none";
+    });
+    filterCanvases.forEach((cv) => {
+      cv.classList.add("hidden");
+      cv.style.display = "none";
+    });
+    inactiveTargets.forEach((img) => {
+      img.onload = null;
+      img.onerror = null;
+      img.classList.add("hidden");
+      img.style.display = "none";
+      img.src = "";
+    });
+    overlays.filter((o) => !activeOverlays.includes(o)).forEach((o) => o.classList.add("hidden"));
+
+    activeTargets.forEach((img) => {
       img.classList.remove("hidden");
-      img.src = `${streamSrc}&_t=${Date.now()}`;
+      img.style.display = "block";
       img.onload = () => {
         overlays.forEach((o) => o.classList.add("hidden"));
       };
       img.onerror = () => {
-        overlays.forEach((o) => {
+        if (streamLoadPollId) {
+          clearInterval(streamLoadPollId);
+          streamLoadPollId = null;
+        }
+        activeOverlays.forEach((o) => {
           o.classList.remove("hidden");
           const p = o.querySelector("p");
           if (p) {
             p.innerHTML = `
-              Stream belum tersambung ke <code>${hostInfo}:${CAMERA_PORT}</code>.<br>
-              <small style="color:#cbd5e1">Pastikan Raspberry Pi aktif dan terhubung ke jaringan WiFi yang sama.</small><br>
+              Stream belum tersambung ke <code>${cleanTarget}</code>.<br>
+              <small style="color:#cbd5e1">Pastikan layanan kamera Raspberry Pi aktif (port 8787).</small><br>
               <button id="btnRetryIp" class="btn-stop-sm" style="margin-top:8px;cursor:pointer;">Ubah IP Kamera</button>
             `;
             const retryBtn = p.querySelector("#btnRetryIp");
@@ -1150,26 +1664,67 @@ function perbaruiUICameraMode(mode) {
           }
         });
       };
+      img.src = `${streamSrc}&_t=${Date.now()}`;
     });
-    overlays.forEach((o) => {
+
+    activeOverlays.forEach((o) => {
       o.classList.remove("hidden");
       const p = o.querySelector("p");
       if (p) p.textContent = `Menghubungkan ke live stream kamera (${hostInfo})…`;
     });
+
+    // Fallback deteksi frame pertama MJPEG untuk browser mobile yang menunda event onload
+    let tries = 0;
+    streamLoadPollId = setInterval(() => {
+      tries++;
+      if (activeTargets.some((img) => img.naturalWidth > 0)) {
+        overlays.forEach((o) => o.classList.add("hidden"));
+        clearInterval(streamLoadPollId);
+        streamLoadPollId = null;
+      } else if (tries > 60) {
+        clearInterval(streamLoadPollId);
+        streamLoadPollId = null;
+      }
+    }, 200);
   } else {
-    // Kembali ke monitoring: matikan src stream agar browser stop download
+    // Kembali ke Capture Image: matikan src stream agar browser stop download MJPEG
     streamImgs.forEach((img) => {
+      img.onload = null;
+      img.onerror = null;
       img.classList.add("hidden");
-      img.src = "";
+      img.style.display = "none";
+      img.removeAttribute("src");
     });
     overlays.forEach((o) => o.classList.add("hidden"));
-    snapImgs.forEach((img) => img.classList.remove("hidden"));
+    if (filterWarnaDaunSaatIni !== "all") {
+      jalankanFilterWarnaSemua(filterWarnaDaunSaatIni);
+    } else {
+      filterCanvases.forEach((cv) => {
+        cv.classList.add("hidden");
+        cv.style.display = "none";
+      });
+      snapImgs.forEach((img) => {
+        img.classList.remove("hidden");
+        img.style.display = "block";
+      });
+    }
+  }
+}
+
+function hentikanTimerStreaming() {
+  if (streamTimerId) {
+    clearInterval(streamTimerId);
+    streamTimerId = null;
+  }
+  if (streamLoadPollId) {
+    clearInterval(streamLoadPollId);
+    streamLoadPollId = null;
   }
 }
 
 function aktifkanModeStreaming(durasi = DEFAULT_STREAM_TIMEOUT) {
-  if (streamTimerId) clearInterval(streamTimerId);
-  streamDetikSisa = durasi;
+  hentikanTimerStreaming();
+  streamDetikSisa = Math.min(DEFAULT_STREAM_TIMEOUT, Math.max(10, Number(durasi) || DEFAULT_STREAM_TIMEOUT));
   perbaruiUICameraMode("streaming");
 
   const timerEls = [$("dashStreamTimer"), $("liveStreamTimer")].filter(Boolean);
@@ -1177,23 +1732,192 @@ function aktifkanModeStreaming(durasi = DEFAULT_STREAM_TIMEOUT) {
 
   streamTimerId = setInterval(() => {
     streamDetikSisa--;
-    timerEls.forEach((el) => { el.textContent = formatWaktuTimer(streamDetikSisa); });
+    timerEls.forEach((el) => { el.textContent = formatWaktuTimer(Math.max(0, streamDetikSisa)); });
     if (streamDetikSisa <= 0) {
-      clearInterval(streamTimerId);
-      aktifkanModeMonitoring("Durasi streaming 5 menit selesai. Kembali ke monitoring hemat daya.");
+      hentikanTimerStreaming();
+      ambilCaptureImage("Batas Live 5 menit tercapai. Kamera kembali ke mode Capture Standby.");
     }
   }, 1000);
 
-  kirimPerintahModeCloud("streaming", durasi);
+  kirimPerintahModeCloud("streaming", streamDetikSisa);
 }
 
-function aktifkanModeMonitoring(pesanNotice = null) {
-  if (streamTimerId) {
-    clearInterval(streamTimerId);
-    streamTimerId = null;
-  }
-  perbaruiUICameraMode("monitoring");
+async function ambilCaptureImage(pesanNotice = null) {
+  terakhirManualCaptureMs = Date.now();
+  const sebelumnyaStreaming = modeKameraSaatIni === "streaming";
+  hentikanTimerStreaming();
+  perbaruiUICameraMode("capture");
   kirimPerintahModeCloud("monitoring");
+  if (sebelumnyaStreaming) {
+    // Capture sekali pakai lalu lepaskan kamera live di Pi supaya kembali standby (CPU ~0%)
+    hentikanStreamDiPi(false);
+  }
+
+  const notes = [$("snapshotNote"), $("dashSnapshotNote")].filter(Boolean);
+  notes.forEach((note) => {
+    note.textContent = "Mengambil & memproses gambar AI (Grid 24-Zona & Kesiapan Panen)...";
+  });
+
+  // 1. Trigger capture on-demand + proses AI langsung di Raspberry Pi (/capture)
+  let infoPanen = "";
+  let captureMeta = {
+    timestamp: new Date().toISOString(),
+    info: "Capture Manual AI",
+    source: "manual_capture",
+  };
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 10000);
+    const resp = await fetch(`${getCameraCaptureJsonUrl()}&_t=${Date.now()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(tid);
+    if (resp.ok) {
+      const vis = await resp.json();
+      if (vis && vis.zona) {
+        const zonaVals = Object.values(vis.zona);
+        const siapCount = zonaVals.filter((z) => z && z.status === "siap_panen").length;
+        const totalZona = zonaVals.length || 24;
+        const pctSiap = Number(((siapCount / totalZona) * 100).toFixed(1));
+        const psiStr = vis.psi !== null && vis.psi !== undefined ? `${Number(vis.psi).toFixed(1)}%` : "-";
+        infoPanen = `Siap Panen: ${siapCount}/${totalZona} zona (${pctSiap}%) · PSI ${psiStr}`;
+        captureMeta = {
+          timestamp: new Date().toISOString(),
+          info: infoPanen,
+          zona_siap_panen: siapCount,
+          psi: vis.psi,
+          coverage: vis.coverage,
+          source: "manual_capture",
+        };
+
+        window._lastVisionMetrics = {
+          green_pct: vis.green_pct,
+          yellow_pct: vis.yellow_pct,
+          brown_pct: vis.brown_pct,
+          psi: vis.psi,
+          coverage: vis.coverage,
+        };
+        window._lastVisionPts = vis.bed_pts || null;
+        window._lastVisionZona = vis.zona || null;
+
+        // Perbarui metrik di dashboard.html & monitoring.html jika elemen tersedia
+        const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+        const setBar = (id, pct) => { const el = $(id); if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`; };
+        if (vis.green_pct !== undefined) {
+          setTxt("val-green-pct", `${Number(vis.green_pct).toFixed(1)}%`);
+          setBar("bar-green", Number(vis.green_pct));
+        }
+        if (vis.yellow_pct !== undefined) {
+          setTxt("val-yellow-pct", `${Number(vis.yellow_pct).toFixed(1)}%`);
+          setBar("bar-yellow", Number(vis.yellow_pct));
+        }
+        if (vis.brown_pct !== undefined) {
+          setTxt("val-brown-pct", `${Number(vis.brown_pct).toFixed(1)}%`);
+          setBar("bar-brown", Number(vis.brown_pct));
+        }
+        if (vis.psi !== null && vis.psi !== undefined) {
+          setTxt("val-psi-score", psiStr);
+        }
+        if (vis.rekomendasi) {
+          setTxt("dashRekomen", vis.rekomendasi);
+        }
+
+        const statusDist = {};
+        const kesDist = {};
+        zonaVals.forEach((z) => {
+          if (!z) return;
+          const st = z.status || "belum_siap";
+          const ks = z.kesehatan || "n/a";
+          statusDist[st] = (statusDist[st] || 0) + 1;
+          kesDist[ks] = (kesDist[ks] || 0) + 1;
+        });
+
+        const visPayload = {
+          mode: "PI-LIVE",
+          doc_id: "capture-live",
+          timestamp: new Date().toISOString(),
+          zona: vis.zona,
+          zona_siap_panen: siapCount,
+          persen_siap: pctSiap,
+          coverage_rata: vis.coverage,
+          suhu_pi_c: vis.suhu_pi_c,
+          status_distribusi: statusDist,
+          kesehatan: { distribusi: kesDist },
+          fuzzy_input: vis.fuzzy_input || { psi: vis.psi },
+          rekomendasi: vis.rekomendasi,
+        };
+        if (typeof renderRingkasan === "function") renderRingkasan(visPayload);
+        if (typeof renderHeatmap === "function") renderHeatmap(visPayload);
+        if (typeof tampilkanDashboard === "function") tampilkanDashboard(visPayload);
+      }
+    }
+  } catch (e) {
+    // Fallback memakai foto proses AI terbaru jika /vision tidak terjangkau langsung
+  }
+
+  // 2. Muat gambar bersih (tanpa tint grid) untuk filter warna daun & gambar beranotasi untuk tampilan normal
+  const cleanIm = new Image();
+  cleanIm.crossOrigin = "anonymous";
+  cleanIm.onload = () => {
+    window._lastCleanImg = cleanIm;
+    if (modeKameraSaatIni !== "streaming" && filterWarnaDaunSaatIni !== "all") {
+      jalankanFilterWarnaSemua(filterWarnaDaunSaatIni);
+    }
+  };
+  cleanIm.src = `${getCameraCleanVisionJpgUrl()}&_t=${Date.now()}`;
+
+  const capUrl = dapatkanUrlFotoMonitoring();
+  const sep = capUrl.includes("?") ? "&" : "?";
+  const finalCapUrl = `${capUrl}${sep}_t=${Date.now()}`;
+  const imgs = [$("snapshot"), $("dashSnapshot")].filter(Boolean);
+  const waktuStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  imgs.forEach((img) => {
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (modeKameraSaatIni === "streaming") return;
+      if (filterWarnaDaunSaatIni !== "all") {
+        jalankanFilterWarnaSemua(filterWarnaDaunSaatIni);
+      } else {
+        img.classList.remove("hidden");
+        img.style.display = "block";
+        const cv = img.id === "dashSnapshot" ? $("dashFilterCanvas") : $("liveFilterCanvas");
+        if (cv) {
+          cv.classList.add("hidden");
+          cv.style.display = "none";
+        }
+      }
+    };
+    img.onerror = () => {
+      if (!img.src.includes("latest_snapshot.jpg")) {
+        img.src = `latest_snapshot.jpg?_t=${Date.now()}`;
+      }
+    };
+    img.src = finalCapUrl;
+  });
+
+  notes.forEach((note) => {
+    note.textContent = infoPanen
+      ? `Capture AI (${waktuStr} WIB) · ${infoPanen} · Grid 24-Zona · 1920×1080`
+      : `Capture AI (${waktuStr} WIB) · Grid 24-Zona & Kesiapan Panen · 1920×1080`;
+  });
+
+  // Simpan hasil capture ke galeri web (/api/aquaponik/captures) + catat ke siklus pertumbuhan live
+  try {
+    await fetch(`${window.location.origin}/api/aquaponik/captures`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ meta: captureMeta }),
+    });
+    muatGaleriCapture();
+    if (growthDataLoaded) {
+      growthDataLoaded = false;
+      ensureGrowthDataLoaded();
+    }
+  } catch (e) {
+    // Abaikan jika server lokal tidak mendukung penyimpanan galeri
+  }
 
   if (pesanNotice) {
     tampilkanNotice(pesanNotice);
@@ -1201,16 +1925,309 @@ function aktifkanModeMonitoring(pesanNotice = null) {
   }
 }
 
+let daftarCaptureTersimpan = [];
+let filterSumberCapture = "all";
+let kataKunciCapture = "";
+
+function tampilkanFotoCaptureKeLayar(item) {
+  terakhirManualCaptureMs = Date.now();
+  perbaruiUICameraMode("capture");
+  const dt = new Date((item.mtime || 0) * 1000);
+  const jam = Number.isFinite(dt.getTime())
+    ? dt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+    : item.filename;
+  const panenTag = item.meta && item.meta.zona_siap_panen !== undefined
+    ? ` · Panen ${item.meta.zona_siap_panen}/24`
+    : "";
+  const imgs = [$("snapshot"), $("dashSnapshot")].filter(Boolean);
+  const notes = [$("snapshotNote"), $("dashSnapshotNote")].filter(Boolean);
+  imgs.forEach((im) => {
+    im.crossOrigin = "anonymous";
+    im.onload = () => {
+      if (filterWarnaDaunSaatIni !== "all") {
+        jalankanFilterWarnaSemua(filterWarnaDaunSaatIni);
+      } else {
+        im.classList.remove("hidden");
+        im.style.display = "block";
+      }
+    };
+    im.src = `${item.url}?_t=${Date.now()}`;
+  });
+  notes.forEach((n) => {
+    n.textContent = `Foto Tersimpan (${jam} WIB)${panenTag} · ${item.filename}`;
+  });
+}
+
+async function muatGaleriCapture() {
+  const lists = [
+    { wrap: $("dashSavedCapturesWrap"), list: $("dashSavedCapturesList") },
+    { wrap: $("liveSavedCapturesWrap"), list: $("liveSavedCapturesList") },
+  ].filter((x) => x.wrap && x.list);
+  if (!lists.length) return;
+
+  try {
+    const resp = await fetch(`${window.location.origin}/api/aquaponik/captures?_t=${Date.now()}`, { cache: "no-store" });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const items = Array.isArray(data.captures) ? data.captures : [];
+    daftarCaptureTersimpan = items;
+
+    const sumEl = $("manageCapturesSummary");
+    if (sumEl) {
+      const totalKb = data.total_size_kb !== undefined ? data.total_size_kb : items.reduce((a, b) => a + (b.size_kb || 0), 0).toFixed(1);
+      sumEl.textContent = `${items.length} foto tersimpan · Total ${totalKb} KB`;
+    }
+
+    lists.forEach(({ wrap, list }) => {
+      wrap.classList.remove("hidden");
+      list.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("span");
+        empty.style.cssText = "font-size:11px;color:#94a3b8;padding:4px 2px;";
+        empty.textContent = "Belum ada foto tersimpan. Klik Capture Image atau tunggu siklus 1 jam.";
+        list.append(empty);
+        return;
+      }
+      items.slice(0, 12).forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "saved-capture-item";
+        const dt = new Date((item.mtime || 0) * 1000);
+        const jam = Number.isFinite(dt.getTime())
+          ? dt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+          : item.filename;
+        const panenTag = item.meta && item.meta.zona_siap_panen !== undefined
+          ? ` · Panen ${item.meta.zona_siap_panen}/24`
+          : "";
+        btn.title = `${item.filename}${panenTag}`;
+
+        const thumb = document.createElement("img");
+        thumb.src = `${item.url}?_t=${item.mtime || Date.now()}`;
+        thumb.alt = item.filename;
+        thumb.loading = "lazy";
+
+        const lbl = document.createElement("span");
+        lbl.textContent = `${jam}${panenTag}`;
+
+        btn.append(thumb, lbl);
+        btn.addEventListener("click", () => {
+          list.querySelectorAll(".saved-capture-item").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          tampilkanFotoCaptureKeLayar(item);
+        });
+        list.append(btn);
+      });
+    });
+
+    if ($("modal-manage-captures") && !$("modal-manage-captures").classList.contains("hidden")) {
+      renderDaftarKelolaCapture();
+    }
+  } catch (e) {
+    // Abaikan jika endpoint belum tersedia
+  }
+}
+
+async function hapusDataCapture(filenames = [], deleteAll = false) {
+  try {
+    const resp = await fetch(`${window.location.origin}/api/aquaponik/captures/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filenames, all: deleteAll }),
+    });
+    if (resp.ok) {
+      await muatGaleriCapture();
+      renderDaftarKelolaCapture();
+    }
+  } catch (e) {
+    console.warn("[CAPTURE-MGR] Gagal hapus data capture:", e);
+  }
+}
+
+function renderDaftarKelolaCapture() {
+  const listEl = $("manageCapturesList");
+  if (!listEl) return;
+  const chkAll = $("chkSelectAllCaptures");
+  if (chkAll) chkAll.checked = false;
+
+  const q = (kataKunciCapture || "").trim().toLowerCase();
+  const filtered = daftarCaptureTersimpan.filter((item) => {
+    const src = (item.meta && item.meta.source) ? item.meta.source : "auto_1h";
+    if (filterSumberCapture !== "all" && src !== filterSumberCapture) return false;
+    if (q) {
+      const dt = new Date((item.mtime || 0) * 1000).toLocaleString("id-ID").toLowerCase();
+      const info = ((item.meta && item.meta.info) || "").toLowerCase();
+      if (!item.filename.toLowerCase().includes(q) && !dt.includes(q) && !info.includes(q)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  listEl.innerHTML = "";
+  if (!filtered.length) {
+    const p = document.createElement("p");
+    p.style.cssText = "text-align:center;color:#94a3b8;font-size:12.5px;padding:24px 8px;margin:0;";
+    p.textContent = "Tidak ada data capture yang sesuai filter.";
+    listEl.append(p);
+    return;
+  }
+
+  filtered.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "cap-mgr-row";
+
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.className = "cap-mgr-chk";
+    chk.value = item.filename;
+
+    const thumb = document.createElement("img");
+    thumb.src = `${item.url}?_t=${item.mtime || Date.now()}`;
+    thumb.alt = item.filename;
+    thumb.loading = "lazy";
+
+    const infoDiv = document.createElement("div");
+    infoDiv.className = "cap-mgr-info";
+    const dtStr = new Date((item.mtime || 0) * 1000).toLocaleString("id-ID");
+    const srcLabel = (item.meta && item.meta.source === "manual_capture") ? "Manual" : "Auto 1 Jam";
+    const panenStr = (item.meta && item.meta.zona_siap_panen !== undefined)
+      ? ` · Panen ${item.meta.zona_siap_panen}/24`
+      : (item.meta && item.meta.info ? ` · ${item.meta.info}` : "");
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = item.filename;
+    const subEl = document.createElement("small");
+    subEl.textContent = `${dtStr} · ${srcLabel} · ${item.size_kb || 0} KB${panenStr}`;
+    infoDiv.append(titleEl, subEl);
+
+    const actions = document.createElement("div");
+    actions.className = "cap-mgr-actions";
+
+    const btnShow = document.createElement("button");
+    btnShow.type = "button";
+    btnShow.className = "cap-mgr-btn";
+    btnShow.textContent = "Tampilkan";
+    btnShow.addEventListener("click", () => {
+      tampilkanFotoCaptureKeLayar(item);
+      const modal = $("modal-manage-captures");
+      if (modal) modal.classList.add("hidden");
+    });
+
+    const btnDl = document.createElement("a");
+    btnDl.className = "cap-mgr-btn";
+    btnDl.href = item.url;
+    btnDl.download = item.filename;
+    btnDl.textContent = "Unduh";
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "cap-mgr-btn danger";
+    btnDel.textContent = "Hapus";
+    btnDel.addEventListener("click", () => {
+      if (confirm(`Hapus foto ${item.filename}?`)) {
+        hapusDataCapture([item.filename], false);
+      }
+    });
+
+    actions.append(btnShow, btnDl, btnDel);
+    row.append(chk, thumb, infoDiv, actions);
+    listEl.append(row);
+  });
+}
+
+function bukaModalKelolaCapture() {
+  const modal = $("modal-manage-captures");
+  if (!modal) return;
+  modal.classList.remove("hidden");
+  muatGaleriCapture().then(renderDaftarKelolaCapture);
+}
+
+function initManageCapturesModal() {
+  const modal = $("modal-manage-captures");
+  if (!modal) return;
+  [$("dashBtnManageCaptures"), $("liveBtnManageCaptures")].filter(Boolean).forEach((b) => {
+    b.addEventListener("click", bukaModalKelolaCapture);
+  });
+  const btnClose = $("btn-close-manage-captures");
+  if (btnClose) btnClose.addEventListener("click", () => modal.classList.add("hidden"));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+
+  document.querySelectorAll(".cap-filter-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      filterSumberCapture = b.getAttribute("data-cap-filter") || "all";
+      document.querySelectorAll(".cap-filter-btn").forEach((x) => {
+        x.classList.toggle("active", x === b);
+      });
+      renderDaftarKelolaCapture();
+    });
+  });
+
+  const searchInp = $("inputSearchCaptures");
+  if (searchInp) {
+    searchInp.addEventListener("input", () => {
+      kataKunciCapture = searchInp.value;
+      renderDaftarKelolaCapture();
+    });
+  }
+
+  const chkAll = $("chkSelectAllCaptures");
+  if (chkAll) {
+    chkAll.addEventListener("change", () => {
+      document.querySelectorAll(".cap-mgr-chk").forEach((c) => {
+        c.checked = chkAll.checked;
+      });
+    });
+  }
+
+  const btnDelSel = $("btnDeleteSelectedCaptures");
+  if (btnDelSel) {
+    btnDelSel.addEventListener("click", () => {
+      const selected = Array.from(document.querySelectorAll(".cap-mgr-chk:checked")).map((c) => c.value);
+      if (!selected.length) {
+        alert("Pilih minimal satu foto terlebih dahulu.");
+        return;
+      }
+      if (confirm(`Hapus ${selected.length} foto capture terpilih?`)) {
+        hapusDataCapture(selected, false);
+      }
+    });
+  }
+
+  const btnClearAll = $("btnClearAllCaptures");
+  if (btnClearAll) {
+    btnClearAll.addEventListener("click", () => {
+      if (!daftarCaptureTersimpan.length) return;
+      if (confirm(`Hapus SEMUA (${daftarCaptureTersimpan.length}) foto capture tersimpan?`)) {
+        hapusDataCapture([], true);
+      }
+    });
+  }
+}
+
+function aktifkanModeMonitoring(pesanNotice = null) {
+  ambilCaptureImage(pesanNotice);
+}
+
 function initCameraSwitcher() {
   const btnMonitors = [$("dashBtnMonitor"), $("liveBtnMonitor")].filter(Boolean);
-  const btnStreams = [$("dashBtnStream"), $("liveBtnStream")].filter(Boolean);
+  const btnCaptures = [$("dashBtnCapture"), $("liveBtnCapture"), $("dashBtnStream"), $("liveBtnStream")].filter(Boolean);
   const btnStops = [$("dashBtnStopStream"), $("liveBtnStopStream")].filter(Boolean);
   const btnSettings = [$("dashBtnCamSettings"), $("liveBtnCamSettings")].filter(Boolean);
 
-  btnStreams.forEach((b) => b.addEventListener("click", () => aktifkanModeStreaming(300)));
-  btnMonitors.forEach((b) => b.addEventListener("click", () => aktifkanModeMonitoring()));
-  btnStops.forEach((b) => b.addEventListener("click", () => aktifkanModeMonitoring("Live stream dihentikan. Kembali ke monitoring otomatis.")));
+  // Monitoring (AI) menggantikan Live Video (menampilkan live stream real-time maks. 5 menit)
+  btnMonitors.forEach((b) => b.addEventListener("click", () => aktifkanModeStreaming(DEFAULT_STREAM_TIMEOUT)));
+  // Capture Image mengambil gambar terproses AI (grid + kesiapan panen) yang dapat difilter warnanya
+  btnCaptures.forEach((b) => b.addEventListener("click", () => ambilCaptureImage("Foto berhasil di-capture dan diproses AI (Grid & Kesiapan Panen). Kamera kembali standby.")));
+  btnStops.forEach((b) => b.addEventListener("click", () => ambilCaptureImage("Live stream dihentikan. Kamera Raspberry Pi kembali ke mode Capture Standby.")));
   btnSettings.forEach((b) => b.addEventListener("click", ubahIpKamera));
+
+  // Matikan sesi live di Pi seketika jika tab/halaman ditutup saat live masih berjalan
+  window.addEventListener("pagehide", () => {
+    if (modeKameraSaatIni === "streaming") {
+      hentikanStreamDiPi(true);
+    }
+  });
 }
 
 // Ekspos ke window agar dapat dipanggil dari HTML onclick atau konsol browser
@@ -1218,8 +2235,12 @@ if (typeof window !== "undefined") {
   window.ubahIpKamera = ubahIpKamera;
   window.aktifkanModeStreaming = aktifkanModeStreaming;
   window.aktifkanModeMonitoring = aktifkanModeMonitoring;
+  window.ambilCaptureImage = ambilCaptureImage;
   window.getCameraStreamUrl = getCameraStreamUrl;
   window.getCameraHost = getCameraHost;
+  window.onCameraTabChanged = () => {
+    if (modeKameraSaatIni === "streaming") perbaruiUICameraMode("streaming");
+  };
 }
 
 
@@ -1232,15 +2253,55 @@ let idSiklusDipilih = "video_dataset";
 let filterFaseDipilih = "all";
 let titikGrafikPertumbuhan = [];
 let modalItemSaatIni = null;
+let growthDataLoaded = false;
+let growthDataLoadingPromise = null;
+
+const GROWTH_ASSET_VER = "4.6";
+const growthAssetUrl = (u) => {
+  if (!u) return u;
+  return u.includes("?") ? `${u}&v=${GROWTH_ASSET_VER}` : `${u}?v=${GROWTH_ASSET_VER}`;
+};
 
 async function muatDataPertumbuhan() {
   try {
-    const res = await fetch(`growth/growth_data.json?v=${Date.now()}`);
+    const res = await fetch(`${window.location.origin}/api/aquaponik/growth?_t=${Date.now()}`, { cache: "no-store" });
+    if (res.ok) {
+      dataPertumbuhan = await res.json();
+      return;
+    }
+  } catch (_) {}
+  try {
+    const res = await fetch(`growth/growth_data.json?v=${GROWTH_ASSET_VER}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     dataPertumbuhan = await res.json();
   } catch (err) {
     console.warn("[GROWTH] Gagal memuat growth/growth_data.json:", err);
   }
+}
+
+async function ensureGrowthDataLoaded() {
+  if (growthDataLoaded && dataPertumbuhan) return dataPertumbuhan;
+  if (growthDataLoadingPromise) return growthDataLoadingPromise;
+
+  growthDataLoadingPromise = muatDataPertumbuhan().then(() => {
+    if (dataPertumbuhan && dataPertumbuhan.cycles) {
+      const liveKey = Object.keys(dataPertumbuhan.cycles).find((k) => k.startsWith("live_"));
+      if (liveKey) {
+        idSiklusDipilih = liveKey;
+      } else if (dataPertumbuhan.cycles["video_dataset"]) {
+        idSiklusDipilih = "video_dataset";
+      } else {
+        const activeEntry = Object.values(dataPertumbuhan.cycles).find((c) => c.meta && c.meta.is_active);
+        idSiklusDipilih = activeEntry ? activeEntry.meta.cycle_id : "1";
+      }
+      growthDataLoaded = true;
+    }
+    renderTabSiklus();
+    renderHalamanSiklus();
+    growthDataLoadingPromise = null;
+    return dataPertumbuhan;
+  });
+  return growthDataLoadingPromise;
 }
 
 function bukaModalPertumbuhan(d) {
@@ -1249,7 +2310,7 @@ function bukaModalPertumbuhan(d) {
   modalItemSaatIni = d;
 
   // Set gambar awal beranotasi
-  $("modalImg").src = d.image_url;
+  $("modalImg").src = growthAssetUrl(d.image_url);
   const btnAnno = $("btnViewAnno");
   const btnRaw = $("btnViewRaw");
   if (btnAnno) btnAnno.classList.add("active");
@@ -1287,7 +2348,7 @@ function bukaModalPertumbuhan(d) {
     $("modalScore").textContent = d.best_hour || "Pukul 11:00 WIB";
   }
 
-  $("modalCatatan").textContent = d.catatan || "Pertumbuhan kangkung terpantau normal.";
+  $("modalCatatan").textContent = d.catatan || "Pertumbuhan tanaman terpantau normal.";
   $("modalBestHour").textContent = d.video_name
     ? `Frame Terbaik Video: ${d.video_name} (Frame #${d.frame_idx}, Detik ${d.timestamp_sec}s)`
     : `Frame Terbaik Harian: ${d.best_hour || "Pukul 11:00 WIB (Pencahayaan Puncak)"}`;
@@ -1327,24 +2388,30 @@ function renderTabSiklus() {
   wrap.innerHTML = "";
 
   const keys = Object.keys(dataPertumbuhan.cycles);
-  const orderedKeys = [];
+  const liveKeys = keys.filter((k) => k.startsWith("live_")).sort();
+  const numKeys = keys
+    .filter((k) => k !== "video_dataset" && !k.startsWith("live_") && !Number.isNaN(Number(k)))
+    .map(Number)
+    .sort((a, b) => a - b);
+  const orderedKeys = [...liveKeys];
   if (keys.includes("video_dataset")) orderedKeys.push("video_dataset");
-  const numKeys = keys.filter((k) => k !== "video_dataset").map(Number).sort((a, b) => a - b);
   orderedKeys.push(...numKeys.map(String));
 
   orderedKeys.forEach((cid) => {
     const c = dataPertumbuhan.cycles[cid];
     const meta = c.meta || {};
+    const isLive = cid.startsWith("live_") || Boolean(meta.is_live_capture);
     const isVideoDataset = Boolean(meta.is_video_dataset);
-    const isAktif = meta.is_active;
+    const isAktif = Boolean(meta.is_active);
     const isSelected = String(cid) === String(idSiklusDipilih);
 
     const btn = el("button", `cycle-tab-btn ${isSelected ? "active" : ""} ${isVideoDataset ? "btn-video-dataset" : ""}`);
     btn.type = "button";
 
-    const titleSpan = el("span", "", isVideoDataset ? "Dataset Video Ecofarm" : `Siklus ${cid}`);
-    const badgeCls = isVideoDataset ? "badge-video" : (isAktif ? "badge-live" : "badge-demo");
-    const badgeText = meta.badge_label || (isAktif ? "AKTIF" : "SELESAI");
+    const labelText = meta.title || (isVideoDataset ? "Dataset Video Ecofarm" : `Siklus ${cid}`);
+    const titleSpan = el("span", "", labelText);
+    const badgeCls = isLive ? "badge-live" : (isVideoDataset ? "badge-video" : (isAktif ? "badge-live" : "badge-demo"));
+    const badgeText = meta.badge_label || (isLive ? "LIVE" : (isAktif ? "AKTIF" : "SELESAI"));
     const badgeSpan = el("span", `badge ${badgeCls}`, badgeText);
 
     btn.appendChild(titleSpan);
@@ -1441,12 +2508,36 @@ function renderTimelineSiklus(siklus) {
     // Thumbnail wrap
     const thumbWrap = el("div", "growth-card-thumb-wrap");
     const img = el("img", "growth-card-thumb");
-    img.src = d.image_url;
+    img.src = growthAssetUrl(d.image_url);
     img.alt = d.video_name ? `${d.video_name} - ${d.fase}` : `Hari ${d.day} - ${d.fase}`;
     img.loading = "lazy";
     const zoomHint = el("span", "growth-zoom-hint", "Perbesar & Analisis");
     thumbWrap.appendChild(img);
     thumbWrap.appendChild(zoomHint);
+
+    // Menu kartu: Edit / Hapus
+    const menuBtn = el("button", "growth-card-menu-btn", "⋮");
+    menuBtn.type = "button";
+    menuBtn.title = "Menu frame";
+    menuBtn.setAttribute("aria-label", "Menu frame");
+    const menu = el("div", "growth-card-menu hidden");
+    const itemEdit = el("button", "growth-card-menu-item", "✎ Edit");
+    itemEdit.type = "button";
+    const itemHapus = el("button", "growth-card-menu-item danger", "🗑 Hapus");
+    itemHapus.type = "button";
+    menu.appendChild(itemEdit);
+    menu.appendChild(itemHapus);
+    menuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const buka = menu.classList.contains("hidden");
+      tutupSemuaMenuGaleri();
+      menu.classList.toggle("hidden", !buka);
+    });
+    menu.addEventListener("click", (e) => e.stopPropagation());
+    itemEdit.addEventListener("click", () => { tutupSemuaMenuGaleri(); bukaDialogEditGaleri(d); });
+    itemHapus.addEventListener("click", () => { tutupSemuaMenuGaleri(); hapusItemGaleri(d); });
+    thumbWrap.appendChild(menuBtn);
+    thumbWrap.appendChild(menu);
 
     // Body
     const body = el("div", "growth-card-body");
@@ -1492,6 +2583,9 @@ function renderTimelineSiklus(siklus) {
 
     // Agronomic note
     const note = el("p", "growth-card-note", d.catatan || "Kondisi stabil.");
+    if (d.diedit) {
+      note.appendChild(el("span", "growth-edited-tag", " (diedit)"));
+    }
 
     body.appendChild(header);
     if (videoTag) body.appendChild(videoTag);
@@ -1509,18 +2603,121 @@ function renderTimelineSiklus(siklus) {
   filterKartuPertumbuhan(filterFaseDipilih);
 }
 
+// ─── Galeri frame: menu Edit / Hapus ─────────────────────────────────────────
+const FASE_GALERI = ["Benih", "Bibit", "Muda", "Vegetatif", "Pembesaran", "Siap Panen", "Pasca Panen"];
+
+function tutupSemuaMenuGaleri() {
+  document.querySelectorAll(".growth-card-menu").forEach((m) => m.classList.add("hidden"));
+}
+document.addEventListener("click", tutupSemuaMenuGaleri);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") tutupSemuaMenuGaleri(); });
+
+function labelItemGaleri(d) {
+  return d.video_name && String(idSiklusDipilih) === "video_dataset"
+    ? d.video_name
+    : `Hari ${String(d.day).padStart(2, "0")}`;
+}
+
+async function kirimUbahGaleri(payload) {
+  const res = await fetch(`${window.location.origin}/api/aquaponik/growth/item`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ cycle_id: String(idSiklusDipilih), ...payload }),
+  });
+  let hasil = {};
+  try { hasil = await res.json(); } catch (_) {}
+  if (!res.ok || !hasil.ok) throw new Error(hasil.message || `HTTP ${res.status}`);
+  return hasil;
+}
+
+async function muatUlangGaleri() {
+  const pilihan = idSiklusDipilih;
+  await muatDataPertumbuhan();
+  if (dataPertumbuhan?.cycles?.[String(pilihan)]) idSiklusDipilih = pilihan;
+  renderTabSiklus();
+  renderHalamanSiklus();
+}
+
+async function hapusItemGaleri(d) {
+  const label = labelItemGaleri(d);
+  if (!window.confirm(`Hapus frame ${label} dari galeri?\n\nGambar dipindah ke folder _terhapus di Pi (masih bisa dipulihkan).`)) return;
+  try {
+    await kirimUbahGaleri({ action: "delete", day: d.day });
+    await muatUlangGaleri();
+  } catch (err) {
+    window.alert(`Gagal menghapus ${label}: ${err.message}`);
+  }
+}
+
+function bukaDialogEditGaleri(d) {
+  let dlg = $("growthEditDialog");
+  if (!dlg) {
+    dlg = el("div", "growth-edit-dialog hidden");
+    dlg.id = "growthEditDialog";
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    dlg.innerHTML = `
+      <div class="growth-edit-backdrop"></div>
+      <form class="growth-edit-box">
+        <h3 class="growth-edit-title"></h3>
+        <label>Fase pertumbuhan
+          <select name="fase"></select>
+        </label>
+        <label>Catatan
+          <textarea name="catatan" rows="4" maxlength="300"></textarea>
+        </label>
+        <p class="growth-edit-msg muted"></p>
+        <div class="growth-edit-actions">
+          <button type="button" class="growth-edit-cancel">Batal</button>
+          <button type="submit" class="growth-edit-save">Simpan</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const sel = dlg.querySelector("select");
+    FASE_GALERI.forEach((f) => { const o = el("option", "", f); o.value = f; sel.appendChild(o); });
+    const tutup = () => dlg.classList.add("hidden");
+    dlg.querySelector(".growth-edit-backdrop").addEventListener("click", tutup);
+    dlg.querySelector(".growth-edit-cancel").addEventListener("click", tutup);
+    dlg.addEventListener("keydown", (e) => { if (e.key === "Escape") tutup(); });
+  }
+
+  const form = dlg.querySelector("form");
+  const sel = form.querySelector("select");
+  const ta = form.querySelector("textarea");
+  const msg = form.querySelector(".growth-edit-msg");
+  const btnSave = form.querySelector(".growth-edit-save");
+  dlg.querySelector(".growth-edit-title").textContent = `Edit frame — ${labelItemGaleri(d)}`;
+  if (![...sel.options].some((o) => o.value === d.fase)) {
+    const o = el("option", "", d.fase); o.value = d.fase; sel.appendChild(o);
+  }
+  sel.value = d.fase;
+  ta.value = d.catatan || "";
+  msg.textContent = "";
+  btnSave.disabled = false;
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    btnSave.disabled = true;
+    msg.textContent = "Menyimpan…";
+    try {
+      await kirimUbahGaleri({ action: "edit", day: d.day, fase: sel.value, catatan: ta.value });
+      dlg.classList.add("hidden");
+      await muatUlangGaleri();
+    } catch (err) {
+      msg.textContent = `Gagal menyimpan: ${err.message}`;
+      btnSave.disabled = false;
+    }
+  };
+  dlg.classList.remove("hidden");
+  sel.focus();
+}
+
 function gambarGrafikPertumbuhan(siklus) {
   const cv = $("growthChart");
   if (!cv || !siklus || !siklus.days || !siklus.days.length) return;
 
-  const dpr = window.devicePixelRatio || 1;
-  const W = cv.clientWidth || 800;
-  const H = 150;
-  cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
-  const g = cv.getContext("2d");
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H);
+  const { g, W, H } = siapkanCanvas(cv, 150);
 
   const pad = { k: 36, t: 14, b: 24, r: 16 };
   const plotW = Math.max(10, W - pad.k - pad.r);
@@ -1661,14 +2858,7 @@ function gambarGrafikKorelasi(siklus) {
   const cv = $("correlationChart");
   if (!cv || !siklus || !siklus.days || !siklus.days.length) return;
 
-  const dpr = window.devicePixelRatio || 1;
-  const W = cv.clientWidth || 800;
-  const H = 170;
-  cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
-  const g = cv.getContext("2d");
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H);
+  const { g, W, H } = siapkanCanvas(cv, 170);
 
   const pad = { k: 50, t: 18, b: 24, r: 48 };
   const plotW = Math.max(10, W - pad.k - pad.r);
@@ -1757,7 +2947,7 @@ function gambarGrafikKorelasi(siklus) {
   }
   g.stroke();
 
-  // 3. Coverage Kangkung % (Green solid)
+  // 3. Coverage Tanaman % (Green solid)
   g.beginPath();
   g.strokeStyle = "#22c55e";
   g.lineWidth = 2.2;
@@ -1888,7 +3078,7 @@ function eksporCsvZona() {
     csv += `${id};${r};${c};${fmt(cov, 1)};${st};${fmt(pk, 1)};${fmt(pc, 1)};${kes};${bio}\r\n`;
   }
 
-  unduhFile(csv, "Data_24_Zona_Kangkung_EcoFarm.csv", "text/csv;charset=utf-8;");
+  unduhFile(csv, "Data_24_Zona_Tanaman_EcoFarm.csv", "text/csv;charset=utf-8;");
 }
 
 function eksporCsvSiklus() {
@@ -1937,18 +3127,7 @@ function renderHalamanSiklus() {
 }
 
 function initSiklusPertumbuhan() {
-  muatDataPertumbuhan().then(() => {
-    if (dataPertumbuhan && dataPertumbuhan.cycles) {
-      if (dataPertumbuhan.cycles["video_dataset"]) {
-        idSiklusDipilih = "video_dataset";
-      } else {
-        const activeEntry = Object.values(dataPertumbuhan.cycles).find((c) => c.meta && c.meta.is_active);
-        idSiklusDipilih = activeEntry ? activeEntry.meta.cycle_id : "1";
-      }
-    }
-    renderTabSiklus();
-    renderHalamanSiklus();
-  });
+  ensureGrowthDataLoaded();
 
   // Export buttons
   const btnExpZones = $("btnExportZonesCsv");
@@ -1967,7 +3146,7 @@ function initSiklusPertumbuhan() {
       if (desc) {
         if (layerSaatIni === "coverage") desc.textContent = "Warna kotak: Kesiapan panen (Coverage %)";
         else if (layerSaatIni === "kesehatan") desc.textContent = "Warna kotak: Status klorosis/nekrosis daun";
-        else if (layerSaatIni === "biomassa") desc.textContent = "Warna kotak: Estimasi bobot basah kangkung per zona";
+        else if (layerSaatIni === "biomassa") desc.textContent = "Warna kotak: Estimasi bobot basah tanaman per zona";
       }
       if (payloadSaatIni) renderHeatmap(payloadSaatIni);
     });
@@ -1988,7 +3167,7 @@ function initSiklusPertumbuhan() {
   if (btnAnno) {
     btnAnno.addEventListener("click", () => {
       if (!modalItemSaatIni) return;
-      $("modalImg").src = modalItemSaatIni.image_url;
+      $("modalImg").src = growthAssetUrl(modalItemSaatIni.image_url);
       btnAnno.classList.add("active");
       if (btnRaw) btnRaw.classList.remove("active");
     });
@@ -1996,7 +3175,7 @@ function initSiklusPertumbuhan() {
   if (btnRaw) {
     btnRaw.addEventListener("click", () => {
       if (!modalItemSaatIni || !modalItemSaatIni.raw_url) return;
-      $("modalImg").src = modalItemSaatIni.raw_url;
+      $("modalImg").src = growthAssetUrl(modalItemSaatIni.raw_url);
       btnRaw.classList.add("active");
       if (btnAnno) btnAnno.classList.remove("active");
     });
@@ -2041,16 +3220,106 @@ function initSiklusPertumbuhan() {
   });
 
   window.onGrowthTabSelected = () => {
-    setTimeout(() => {
-      if (dataPertumbuhan && dataPertumbuhan.cycles) {
-        const siklus = dataPertumbuhan.cycles[String(idSiklusDipilih)];
-        if (siklus) {
-          gambarGrafikPertumbuhan(siklus);
-          gambarGrafikKorelasi(siklus);
+    ensureGrowthDataLoaded().then(() => {
+      setTimeout(() => {
+        if (dataPertumbuhan && dataPertumbuhan.cycles) {
+          const siklus = dataPertumbuhan.cycles[String(idSiklusDipilih)];
+          if (siklus) {
+            gambarGrafikPertumbuhan(siklus);
+            gambarGrafikKorelasi(siklus);
+          }
+        }
+      }, 50);
+    });
+  };
+  window.renderHeatmap = renderHeatmap;
+  window.terapkanVisiLiveDashboard = (vis) => {
+    if (!vis || typeof vis !== "object") return;
+    if (vis.zona && Object.keys(vis.zona).length > 0) {
+      renderHeatmap({ zona: vis.zona });
+    }
+    const rekEl = $("dashRekomen");
+    if (rekEl && vis.rekomendasi) {
+      rekEl.textContent = vis.rekomendasi;
+    }
+
+    // Simpan metrik visi untuk status badge filter warna
+    window._lastVisionMetrics = {
+      green_pct: typeof vis.green_pct === 'number' ? vis.green_pct : vis.coverage,
+      yellow_pct: typeof vis.yellow_pct === 'number' ? vis.yellow_pct : (vis.fuzzy_input ? vis.fuzzy_input.kuning_pct : 0),
+      brown_pct: typeof vis.brown_pct === 'number' ? vis.brown_pct : (vis.fuzzy_input ? vis.fuzzy_input.coklat_pct : 0)
+    };
+
+    // Sinkronisasi foto monitoring AI di dashboard pengelola agar sama dengan dashboard tanaman
+    if (modeKameraSaatIni !== "streaming") {
+      const now = Date.now();
+      if (now - terakhirRenderSnapshotMs >= 2500) {
+        terakhirRenderSnapshotMs = now;
+        renderSnapshot({
+          timestamp: vis.updated_at || new Date().toISOString(),
+          doc_id: "live-vision",
+          snapshot_url: dapatkanUrlFotoMonitoring()
+        });
+      }
+    }
+
+    const fzBox = $("dashFuzzy");
+    if (fzBox && (vis.fuzzy_input || vis.hsv_info)) {
+      const fz = vis.fuzzy_input || {};
+      const hsv = vis.hsv_info || {};
+      const chips = [];
+      if (fz.kuning_pct !== undefined) chips.push({ label: "Kuning", val: `${fmt(Number(fz.kuning_pct), 1)}%`, warna: "#f59e0b" });
+      if (fz.coklat_pct !== undefined) chips.push({ label: "Coklat", val: `${fmt(Number(fz.coklat_pct), 1)}%`, warna: "#a16207" });
+      if (fz.zona_sakit !== undefined) chips.push({ label: "Zona Sakit", val: `${Number(fz.zona_sakit)}`, warna: "#ef4444" });
+      if (hsv.s_lo !== undefined) chips.push({ label: "S_min Adaptif", val: `${hsv.s_lo}`, warna: "#38bdf8" });
+      if (hsv.v_lo !== undefined) chips.push({ label: "V_min Adaptif", val: `${hsv.v_lo}`, warna: "#38bdf8" });
+      if (hsv.v_hi !== undefined) chips.push({ label: "V_max Glare", val: `${hsv.v_hi}`, warna: "#4ade80" });
+      if (hsv.clahe !== undefined) chips.push({ label: "CLAHE V", val: hsv.clahe ? "ON" : "OFF", warna: "#22c55e" });
+      if (hsv.wb_cast !== undefined) chips.push({ label: "WB Cast", val: hsv.wb_cast ? "Koreksi" : "Normal", warna: hsv.wb_cast ? "#22c55e" : "#94a3b8" });
+      if (chips.length > 0) {
+        fzBox.replaceChildren();
+        for (const c of chips) {
+          const chip = el("div", "chip");
+          chip.append(el("span", null, `${c.label}: `), el("b", null, c.val));
+          if (c.warna) chip.style.borderColor = c.warna;
+          fzBox.append(chip);
         }
       }
-    }, 50);
+    }
   };
+
+  // Inisialisasi tombol filter warna daun
+  document.querySelectorAll(".btn-filter-color, .leaf-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const col = btn.getAttribute("data-color") || "all";
+      document.querySelectorAll(".btn-filter-color, .leaf-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-color") === col);
+      });
+      jalankanFilterWarnaSemua(col);
+    });
+  });
+
+  // Eksekusi render snapshot awal (hasil proses AI dengan grid & kesiapan panen)
+  perbaruiUICameraMode(modeKameraSaatIni);
+  renderSnapshot();
+  initManageCapturesModal();
+  muatGaleriCapture();
+
+  // Muat gambar bersih & koordinat bed awal agar filter warna langsung menjaga grid tetap utuh
+  (async () => {
+    try {
+      const r = await fetch(`${getCameraVisionJsonUrl()}&_t=${Date.now()}`, { cache: "no-store" });
+      if (r.ok) {
+        const v = await r.json();
+        if (v && v.bed_pts) window._lastVisionPts = v.bed_pts;
+        if (v && v.zona) window._lastVisionZona = v.zona;
+      }
+      const ci = new Image();
+      ci.crossOrigin = "anonymous";
+      ci.onload = () => { window._lastCleanImg = ci; };
+      ci.src = `${getCameraCleanVisionJpgUrl()}&_t=${Date.now()}`;
+    } catch (_) {}
+  })();
 }
 
 init();

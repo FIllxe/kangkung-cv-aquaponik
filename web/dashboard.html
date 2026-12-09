@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>DASHBOARD PENGELOLA • Monitoring &amp; Kendali Otomasi Akuaponik Cerdas (Eco Farm UNNES)</title>
+  <meta name="description" content="Dashboard Pengelola Terpadu Akuaponik Cerdas: Live Monitoring Tanaman 24-Zona Raspberry Pi 4B, Telemetri Real-Time Kolam ESP32, dan Sistem Pendukung Keputusan Fuzzy Sugeno.">
+  <link rel="icon" type="image/png" href="./logo-aquaponik.png?v=3">
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="stylesheet" href="./src/dashboard.css?v=6.3">
+  <style id="leaf-filter-botanical-theme">
+    .color-filter-toolbar,
+    .leaf-filter-toolbar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+      margin: 8px 0 12px 0 !important;
+      padding: 6px 10px !important;
+      background: rgba(5, 13, 12, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: 12px !important;
+      backdrop-filter: blur(8px) !important;
+      -webkit-backdrop-filter: blur(8px) !important;
+    }
+    .color-filter-toolbar.hidden,
+    .leaf-filter-toolbar.hidden {
+      display: none !important;
+    }
+    .filter-header-inline,
+    .leaf-filter-header {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+    }
+    .filter-title,
+    .leaf-filter-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 5px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.04em !important;
+      text-transform: uppercase !important;
+      color: #4ade80 !important;
+      background: rgba(56, 239, 125, 0.08) !important;
+      border: 1px solid rgba(56, 239, 125, 0.22) !important;
+      border-radius: 9999px !important;
+      padding: 4px 10px !important;
+      user-select: none !important;
+    }
+    .filter-svg-icon,
+    .leaf-filter-badge svg {
+      color: #4ade80 !important;
+      filter: drop-shadow(0 0 4px rgba(56, 239, 125, 0.4)) !important;
+      flex-shrink: 0 !important;
+    }
+    .filter-pill-group,
+    .leaf-switch-panel,
+    .leaf-switch-group {
+      display: inline-flex !important;
+      align-items: center !important;
+      background: rgba(0, 0, 0, 0.45) !important;
+      border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08)) !important;
+      border-radius: 9999px !important;
+      padding: 3px !important;
+      gap: 4px !important;
+      flex-wrap: wrap !important;
+    }
+    .btn-filter-color,
+    .leaf-btn {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      background: transparent !important;
+      border: 1px solid transparent !important;
+      color: #94a3b8 !important;
+      font-family: inherit !important;
+      font-size: 11.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.01em !important;
+      padding: 5px 12px !important;
+      border-radius: 9999px !important;
+      cursor: pointer !important;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      user-select: none !important;
+      white-space: nowrap !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    .btn-filter-color:hover,
+    .leaf-btn:hover {
+      background: rgba(255, 255, 255, 0.07) !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+    .btn-filter-color:active,
+    .leaf-btn:active {
+      transform: scale(0.97) !important;
+    }
+    .color-dot,
+    .leaf-btn .dot-status,
+    .btn-filter-color .dot-status {
+      width: 7px !important;
+      height: 7px !important;
+      border-radius: 50% !important;
+      display: inline-block !important;
+      flex-shrink: 0 !important;
+      transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    .dot-all,
+    .dot-cyan {
+      background: #38bdf8 !important;
+      box-shadow: 0 0 6px #38bdf8 !important;
+    }
+    .dot-green {
+      background: #22c55e !important;
+      box-shadow: 0 0 6px #22c55e !important;
+    }
+    .dot-yellow,
+    .dot-amber {
+      background: #f59e0b !important;
+      box-shadow: 0 0 6px #f59e0b !important;
+    }
+    .dot-brown {
+      background: #ea580c !important;
+      box-shadow: 0 0 6px #ea580c !important;
+    }
+    .btn-filter-color[data-color="all"].active,
+    .leaf-btn[data-color="all"].active {
+      background: rgba(56, 189, 248, 0.16) !important;
+      border-color: rgba(56, 189, 248, 0.45) !important;
+      color: #38bdf8 !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.25) !important;
+    }
+    .btn-filter-color[data-color="green"].active,
+    .leaf-btn[data-color="green"].active {
+      background: rgba(34, 197, 94, 0.16) !important;
+      border-color: rgba(34, 197, 94, 0.45) !important;
+      color: #4ade80 !important;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.25) !important;
+    }
+    .btn-filter-color[data-color="yellow"].active,
+    .leaf-btn[data-color="yellow"].active {
+      background: rgba(245, 158, 11, 0.16) !important;
+      border-color: rgba(245, 158, 11, 0.45) !important;
+      color: #fbbf24 !important;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25) !important;
+    }
+    .btn-filter-color[data-color="brown"].active,
+    .leaf-btn[data-color="brown"].active {
+      background: rgba(234, 88, 12, 0.18) !important;
+      border-color: rgba(234, 88, 12, 0.45) !important;
+      color: #fb923c !important;
+      box-shadow: 0 0 10px rgba(234, 88, 12, 0.25) !important;
+    }
+    .btn-filter-color.active .color-dot,
+    .leaf-btn.active .dot-status {
+      transform: scale(1.25) !important;
+    }
+    .filter-stats-badge,
+    .leaf-filter-badge-status {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      background: rgba(0, 0, 0, 0.45) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: 9999px !important;
+      padding: 4px 10px !important;
+      font-size: 11px !important;
+      color: #94a3b8 !important;
+      font-weight: 500 !important;
+      user-select: none !important;
+      font-family: var(--font-mono, monospace) !important;
+    }
+    .filter-stats-badge .stats-dot,
+    .leaf-filter-badge-status .stats-dot,
+    .leaf-filter-badge-status .dot-status {
+      width: 7px !important;
+      height: 7px !important;
+      border-radius: 50% !important;
+      display: inline-block !important;
+      flex-shrink: 0 !important;
+    }
+    @media (max-width: 640px) {
+      .color-filter-toolbar,
+      .leaf-filter-toolbar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+      }
+      .filter-pill-group,
+      .leaf-switch-panel,
+      .leaf-switch-group {
+        justify-content: center !important;
+      }
+      .filter-stats-badge,
+      .leaf-filter-badge-status {
+        justify-content: center !important;
+      }
+    }
+
+    /* Caption Keterangan Monitoring AI di Bawah Gambar */
+    .camera-caption-bar,
+    #dashSnapshotNote {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      margin: 0 0 14px 0 !important;
+      padding: 8px 14px !important;
+      background: rgba(5, 13, 12, 0.78) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: 8px !important;
+      font-family: var(--font-sans, system-ui, sans-serif) !important;
+      font-size: 0.78rem !important;
+      font-weight: 500 !important;
+      color: #94a3b8 !important;
+      letter-spacing: 0.01em !important;
+      backdrop-filter: blur(8px) !important;
+      -webkit-backdrop-filter: blur(8px) !important;
+      line-height: 1.4 !important;
+      white-space: normal !important;
+    }
+    .camera-caption-bar::before,
+    #dashSnapshotNote::before {
+      content: "" !important;
+      display: inline-block !important;
+      width: 7px !important;
+      height: 7px !important;
+      border-radius: 50% !important;
+      background: #22c55e !important;
+      box-shadow: 0 0 6px #22c55e !important;
+      margin-right: 8px !important;
+      flex-shrink: 0 !important;
+    }
+    #dashBtnCapture.active,
+    #liveBtnCapture.active {
+      background: rgba(56, 189, 248, 0.16) !important;
+      color: #38bdf8 !important;
+      border-color: rgba(56, 189, 248, 0.45) !important;
+    }
+    .saved-captures-strip {
+      margin: -6px 0 12px 0 !important;
+      padding: 8px 10px !important;
+      background: rgba(5, 13, 12, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: 10px !important;
+    }
+    .saved-captures-strip.hidden {
+      display: none !important;
+    }
+    .saved-captures-head {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.03em !important;
+      color: #4ade80 !important;
+      text-transform: uppercase !important;
+      margin-bottom: 6px !important;
+    }
+    .btn-manage-captures {
+      background: rgba(56, 189, 248, 0.14) !important;
+      border: 1px solid rgba(56, 189, 248, 0.4) !important;
+      color: #38bdf8 !important;
+      border-radius: 9999px !important;
+      padding: 3px 10px !important;
+      font-size: 10.5px !important;
+      font-weight: 600 !important;
+      cursor: pointer !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+    }
+    .btn-manage-captures:hover {
+      background: rgba(56, 189, 248, 0.25) !important;
+    }
+    .cap-mgr-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .cap-mgr-list {
+      max-height: 380px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cap-mgr-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+    }
+    .cap-mgr-row img {
+      width: 88px;
+      height: 50px;
+      object-fit: cover;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .cap-mgr-info {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+    .cap-mgr-info small {
+      display: block;
+      color: #94a3b8;
+      font-size: 11px;
+      margin-top: 2px;
+    }
+    .cap-mgr-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .cap-mgr-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .cap-mgr-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .cap-mgr-btn.danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .cap-mgr-btn.danger:hover { background: rgba(239, 68, 68, 0.28); }
+    .saved-captures-list {
+      display: flex !important;
+      gap: 8px !important;
+      overflow-x: auto !important;
+      padding-bottom: 4px !important;
+    }
+    .saved-capture-item {
+      flex: 0 0 auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 3px !important;
+      background: rgba(0, 0, 0, 0.45) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      border-radius: 8px !important;
+      padding: 4px !important;
+      cursor: pointer !important;
+      color: #cbd5e1 !important;
+      font-size: 10px !important;
+      transition: border-color 0.2s ease !important;
+    }
+    .saved-capture-item:hover,
+    .saved-capture-item.active {
+      border-color: #38bdf8 !important;
+      color: #38bdf8 !important;
+    }
+    .saved-capture-item img {
+      width: 84px !important;
+      height: 48px !important;
+      object-fit: cover !important;
+      border-radius: 5px !important;
+      display: block !important;
+    }
+
+    /* Strip KPI Ringkasan Terpadu (Status Sistem, Status Panen, Indeks PSI, Suhu RPi) */
+    .dash-kpi-strip {
+      max-width: 1440px;
+      width: 100%;
+      margin: 14px auto 0 auto;
+      padding: 0 24px;
+      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--bg-card, rgba(10, 26, 24, 0.92));
+      border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08));
+      border-radius: var(--radius-lg, 14px);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.2s ease;
+    }
+    .kpi-card:hover {
+      border-color: rgba(96, 178, 96, 0.3);
+    }
+    .kpi-card h4 {
+      margin: 0 0 6px 0;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted, #94a3b8);
+    }
+    .kpi-val-row {
+      font-family: var(--font-mono, monospace);
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.15;
+      margin: 2px 0 6px 0;
+    }
+    .kpi-unit {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-muted, #94a3b8);
+      margin-left: 4px;
+    }
+    .kpi-sub {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted, #94a3b8);
+    }
+    .dash-dist-section {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .dash-dist-col h4 {
+      margin: 0 0 8px 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    .dist { display: grid; gap: 7px; margin-bottom: 8px; }
+    .dist-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 34px;
+      gap: 8px;
+      align-items: center;
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+    .dist-bar {
+      height: 8px;
+      background: #081514;
+      border-radius: 9999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .dist-bar > i {
+      display: block;
+      height: 100%;
+      border-radius: 9999px;
+    }
+    @media (max-width: 1024px) {
+      .dash-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px; }
+    }
+    @media (max-width: 640px) {
+      .dash-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 0 12px;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .kpi-card {
+        padding: 10px 12px;
+        border-radius: 12px;
+      }
+      .kpi-card h4 {
+        font-size: 10px;
+        margin-bottom: 4px;
+      }
+      .kpi-val-row {
+        font-size: 1.25rem;
+        margin: 0 0 4px 0;
+        word-break: break-word;
+      }
+      .kpi-unit {
+        font-size: 0.78rem;
+      }
+      .kpi-sub {
+        font-size: 10.5px;
+        line-height: 1.25;
+      }
+      .dash-dist-section { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .cap-mgr-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .cap-mgr-toolbar .camera-switch-panel {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .cap-mgr-toolbar .camera-switch-panel .switch-btn {
+        flex: 1;
+        text-align: center;
+      }
+      #inputSearchCaptures {
+        max-width: 100% !important;
+        width: 100%;
+        padding: 8px 10px !important;
+        font-size: 13px !important;
+      }
+      .cap-mgr-row {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px;
+      }
+      .cap-mgr-row img {
+        width: 76px;
+        height: 44px;
+      }
+      .cap-mgr-info {
+        flex: 1 1 calc(100% - 115px);
+        min-width: 0;
+        word-break: break-word;
+      }
+      .cap-mgr-actions {
+        width: 100%;
+        justify-content: flex-end;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .cap-mgr-btn {
+        min-height: 34px;
+        padding: 6px 12px;
+      }
+    }
+  </style>
+  <script>
+    // Evaluasi status autentikasi secara sinkron sebelum peramban merender DOM
+    // Mencegah popup pengisian otomatis (autofill) password peramban saat refresh halaman
+    (function() {
+      try {
+        if (sessionStorage.getItem('ecofarm_manager_auth_v1') === 'true') {
+          document.documentElement.classList.add('is-authenticated');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="dashboard-body">
+
+  <!-- ====================================================
+       1. AUTHENTICATION LOCK SCREEN MODAL
+       ==================================================== -->
+  <div id="auth-modal" class="auth-overlay active">
+    <div class="auth-card">
+      <div class="auth-badge-icon" style="font-weight:800;font-size:12px;color:var(--green-bright);letter-spacing:1px;">AUTH</div>
+      <div class="auth-header">
+        <span class="auth-subtag">ECO FARM UNNES • RESTRICTED ACCESS</span>
+        <h2>Dashboard Pengelola</h2>
+        <p>Silakan masukkan kata sandi pengelola untuk mengakses telemetri perangkat keras dan kendali aktuator.</p>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="off" onsubmit="return false;">
+        <!-- Input umpan (decoy) untuk mengalihkan heuristik autofill kata sandi peramban -->
+        <input type="text" name="fake_username_decoy" style="display:none !important;" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <input type="password" name="fake_password_decoy" style="display:none !important;" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="input-group">
+          <label for="admin-pass">Kata Sandi Pengelola</label>
+          <div class="password-field-wrap">
+            <input 
+              type="password" 
+              id="admin-pass" 
+              name="ecofarm_security_token" 
+              placeholder="Masukkan sandi..." 
+              autocomplete="new-password"
+              readonly
+              onfocus="this.removeAttribute('readonly');"
+              data-lpignore="true" 
+              data-1p-ignore="true" 
+              data-bwignore="true" 
+              data-form-type="other"
+              required>
+            <button type="button" id="btn-toggle-pass" class="btn-toggle-eye" title="Lihat Sandi">Lihat</button>
+          </div>
+          <div id="auth-error-msg" class="auth-error hidden">Kata sandi salah. Silakan coba lagi.</div>
+        </div>
+
+        <div class="auth-hint-box">
+          <span class="hint-text">Kata sandi diberikan oleh pengelola Eco Farm.</span>
+        </div>
+
+        <button type="submit" class="btn-auth-submit">Buka Dashboard Pengelola</button>
+      </form>
+
+      <a href="./index.html" class="btn-auth-back">&larr; Kembali ke Halaman Utama</a>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       2. DASHBOARD MAIN APPLICATION WRAPPER
+       ==================================================== -->
+  <div id="dashboard-app" class="dashboard-wrapper hidden">
+
+    <!-- TOP HEADER BAR -->
+    <header class="dash-header">
+      <div class="dash-header-left">
+        <a href="./index.html" class="dash-brand">
+          <div class="dash-brand-icon">
+            <img src="./logo-aquaponik.png?v=3" alt="Logo" width="28" height="28">
+          </div>
+          <div class="dash-brand-info">
+            <strong>DASHBOARD PENGELOLA</strong>
+            <small>Eco Farm UNNES &bull; Kangkung (<em>Ipomoea aquatica</em>)</small>
+          </div>
+        </a>
+      </div>
+
+      <!-- LIVE SYSTEM STATUS PILLS -->
+      <div class="dash-status-strip">
+        <div class="status-pill status-online" id="status-esp32" title="Status Komunikasi ESP32">
+          <span class="status-dot"></span>
+          <span>ESP32 <strong>Live</strong></span>
+        </div>
+        <div class="status-pill status-online" id="status-raspy" title="Status Raspberry Pi 4 Vision">
+          <span class="status-dot"></span>
+          <span>RPi 4 <strong>Live</strong></span>
+        </div>
+        <div class="status-pill status-sync" id="status-db" title="Status Aliran Data Hardware">
+          <span class="status-dot"></span>
+          <span>DB <strong>Live</strong></span>
+        </div>
+      </div>
+
+      <!-- HEADER ACTION BUTTONS -->
+      <div class="dash-header-right">
+        <span class="live-clock" id="live-clock">--:--:-- WIB</span>
+        <button id="btn-open-db-config" class="btn-pill-subtle" title="Konfigurasi IP Kamera &amp; Port ESP32">
+          <span>Setup</span>
+        </button>
+        <a href="./simulasi.html" class="btn-pill-subtle" title="Buka Simulasi 3D Digital Twin">
+          <span>Simulasi 3D</span>
+        </a>
+        <button id="btn-logout" class="btn-pill-danger" title="Kunci Kembali Dashboard">
+          <span>Keluar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ====================================================
+         2B. RINGKASAN LIVE MONITORING TANAMAN (STATUS PANEN, PSI, SUHU RPi)
+         ==================================================== -->
+    <section class="dash-kpi-strip" aria-label="Ringkasan Monitoring Tanaman & Perangkat">
+      <article class="kpi-card">
+        <h4>Status Sistem</h4>
+        <div class="kpi-val-row"><span id="sysStatus" style="color: var(--green-bright);">ONLINE</span></div>
+        <p class="kpi-sub" id="sysNote">menunggu sinkronisasi…</p>
+      </article>
+      <article class="kpi-card">
+        <h4>Status Panen (Siap)</h4>
+        <div class="kpi-val-row"><span id="dashZonaSiap">0</span><span class="kpi-unit">/ 24 zona</span></div>
+        <p class="kpi-sub" id="dashPersenSiap">0.0% dari total zona</p>
+      </article>
+      <article class="kpi-card">
+        <h4>Indeks Stres (PSI)</h4>
+        <div class="kpi-val-row"><span id="dashPSI">0</span><span class="kpi-unit">/ 100</span></div>
+        <p class="kpi-sub">makin tinggi = makin stres</p>
+      </article>
+      <article class="kpi-card">
+        <h4>Suhu Raspberry Pi</h4>
+        <div class="kpi-val-row"><span id="dashSuhu">–</span><span class="kpi-unit">&deg;C</span></div>
+        <p class="kpi-sub" id="dashSuhuNote">ambang aman 75 &deg;C</p>
+      </article>
+    </section>
+
+    <!-- ====================================================
+         3. MAIN UNIFIED DUAL-COLUMN LAYOUT (DATA ASLI LAPANGAN)
+         ==================================================== -->
+    <main class="dash-main-content">
+
+      <!-- ROW 1-2 KOLOM KIRI: KAMERA KANOPI + METRIK + REKOMENDASI (TINGGI SEJAJAR S/D MUTU AIR KOLAM) -->
+      <section class="dash-card card-camera-view">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h3>Kamera Monitoring Bed Tanaman</h3>
+            <span class="species-chip-inline"><em>Ipomoea aquatica</em> · RPi 4 Top-Down Vision</span>
+          </div>
+          <div class="camera-switch-panel">
+            <button id="dashBtnMonitor" class="switch-btn" type="button" title="Live Video Monitoring (AI) Real-Time">
+              <span class="dot-status dot-green"></span> Monitoring (AI)
+            </button>
+            <button id="dashBtnCapture" class="switch-btn active" type="button" title="Capture &amp; Proses AI (Grid 24-Zona, Kesiapan Panen &amp; Filter Warna)">
+              <span class="dot-status dot-cyan"></span> Capture Image
+            </button>
+            <button id="dashBtnCamSettings" class="btn-icon-setting" type="button" title="Pengaturan IP Kamera (WiFi / Tailscale)">Setup IP</button>
+          </div>
+        </div>
+
+        <!-- TOOLBAR FILTER WARNA DAUN (HIJAU, KUNING, COKLAT) -->
+        <div class="color-filter-toolbar leaf-filter-toolbar" id="dashColorFilterToolbar">
+          <div class="filter-header-inline leaf-filter-header">
+            <span class="filter-title leaf-filter-badge">
+              <svg class="filter-svg-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+              </svg>
+              Filter Daun
+            </span>
+          </div>
+          <div class="camera-switch-panel leaf-switch-panel filter-pill-group" role="group" aria-label="Filter Spektrum Warna Daun">
+            <button type="button" class="switch-btn leaf-btn btn-filter-color active" data-color="all" title="Tampilkan seluruh warna alami bed (Full RGB)">
+              <span class="dot-status dot-cyan color-dot dot-all"></span>
+              <span class="btn-label">Semua</span>
+            </button>
+            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="green" title="Sorot daun hijau sehat (klorofil)">
+              <span class="dot-status dot-green color-dot"></span>
+              <span class="btn-label">Hijau (Sehat)</span>
+            </button>
+            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="yellow" title="Deteksi daun kuning (stres klorosis)">
+              <span class="dot-status dot-amber color-dot dot-yellow"></span>
+              <span class="btn-label">Kuning (Klorosis)</span>
+            </button>
+            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="brown" title="Deteksi daun cokelat/kering (nekrosis)">
+              <span class="dot-status dot-brown color-dot"></span>
+              <span class="btn-label">Cokelat (Nekrosis)</span>
+            </button>
+          </div>
+          <div class="filter-stats-badge leaf-filter-badge-status" id="dashFilterStatsBadge">
+            <span class="dot-status dot-cyan stats-dot" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8;"></span>
+            <span class="stats-text">Normal · Full RGB</span>
+          </div>
+        </div>
+
+        <!-- CAMERA FEED DISPLAY CONTAINER -->
+        <div class="camera-feed-container" id="dashMediaWrap">
+          <div id="dashStreamBadge" class="stream-timer-badge hidden">
+            <span class="status-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;"></span> LIVE STREAM
+            <span id="dashStreamTimer" class="stream-timer-countdown">05:00</span>
+            <button id="dashBtnStopStream" class="btn-stop-sm" type="button" title="Kembali ke monitoring">Stop</button>
+          </div>
+
+          <!-- Snapshot Beranotasi & Live MJPEG Element & Filter Canvas -->
+          <img id="dashSnapshot" class="camera-canvas-el" src="latest_snapshot.jpg" alt="Snapshot bed tanaman terkini" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
+          <canvas id="dashFilterCanvas" class="camera-canvas-el hidden" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></canvas>
+          <img id="dashLiveStream" class="camera-stream-el hidden" alt="Live Stream Kamera Raspberry Pi" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
+
+          <div id="dashStreamOverlay" class="stream-overlay hidden">
+            <div class="stream-spinner"></div>
+            <p>Menghubungkan live stream...</p>
+          </div>
+
+          <!-- Camera Overlay Metadata HUD (Minimal) -->
+          <div class="camera-hud-overlay">
+            <div class="hud-top">
+              <span class="hud-tag rec-dot"><span class="status-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;"></span>LIVE</span>
+              <span class="hud-tag" id="hud-res">1920&times;1080</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- INFORMASI CAPTION SNAPSHOT DI BAWAH GAMBAR -->
+        <figcaption id="dashSnapshotNote" class="camera-caption-bar">Foto monitoring bed tanaman real-time.</figcaption>
+
+        <!-- GALERI FOTO TERSIMPAN DI WEB (AUTO 1 JAM & CAPTURE) -->
+        <div id="dashSavedCapturesWrap" class="saved-captures-strip">
+          <div class="saved-captures-head">
+            <span>Foto Tersimpan di Web (Auto 1 Jam &amp; Capture)</span>
+            <button type="button" id="dashBtnManageCaptures" class="btn-manage-captures">Kelola Data</button>
+          </div>
+          <div id="dashSavedCapturesList" class="saved-captures-list"></div>
+        </div>
+
+        <!-- 4 METRIC BARS KLOROFIL & INDEKS STRES TANAMAN (PSI) -->
+        <div class="camera-metrics-grid">
+          <div class="vision-metric-item metric-green">
+            <div class="v-label">Hijau Sehat</div>
+            <div class="v-val" id="val-green-pct">82.4%</div>
+            <div class="v-bar"><div id="bar-green" style="width: 82.4%;"></div></div>
+          </div>
+          <div class="vision-metric-item metric-yellow">
+            <div class="v-label">Kuning</div>
+            <div class="v-val" id="val-yellow-pct">11.6%</div>
+            <div class="v-bar"><div id="bar-yellow" style="width: 11.6%;"></div></div>
+          </div>
+          <div class="vision-metric-item metric-brown">
+            <div class="v-label">Cokelat</div>
+            <div class="v-val" id="val-brown-pct">6.0%</div>
+            <div class="v-bar"><div id="bar-brown" style="width: 6.0%;"></div></div>
+          </div>
+          <div class="vision-metric-item metric-psi">
+            <div class="v-label">Indeks PSI</div>
+            <div class="v-val highlight-psi" id="val-psi-score">11.8%</div>
+            <span class="status-badge badge-optimal" id="badge-psi-status">Prima</span>
+          </div>
+        </div>
+
+        <!-- REKOMENDASI AGRONOMI INLINE (MENJAGA KESEIMBANGAN TINGGI KIRI-KANAN) -->
+        <div class="camera-reco-strip">
+          <p id="dashRekomen" class="reko" style="font-size:13px;line-height:1.5;color:var(--text-white);background:rgba(0,0,0,0.25);padding:9px 12px;border-radius:8px;border-left:3px solid var(--green-bright);margin:0;">Kanopi sehat, sirkulasi kolam optimal.</p>
+          <details class="minimal-details">
+            <summary>Parameter teknis fuzzy</summary>
+            <div id="dashFuzzy" class="chips"></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ROW 1 KOLOM KANAN: SPK FUZZY SUGENO -->
+      <section class="dash-card card-decision-spk">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h3>SPK Fuzzy Sugeno</h3>
+          </div>
+        </div>
+
+        <div class="spk-decision-box" id="spk-decision-box">
+          <div class="spk-meta-row">
+            <div class="spk-output-main">
+              <span class="spk-sub">Rekomendasi Kuras (z)</span>
+              <div class="spk-huge-number" id="spk-z-val">0.00%</div>
+              <span class="spk-volume-calc" id="spk-volume-val">~ 0 Liter</span>
+            </div>
+            <div class="spk-badges-col">
+              <div class="spk-badge-item">
+                <small>URGENCY</small>
+                <strong class="text-optimal" id="spk-urgency-text">Aman</strong>
+              </div>
+              <div class="spk-badge-item">
+                <small>ATURAN</small>
+                <span id="spk-firing-rules-count">3 aktif</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="spk-action-zone">
+            <div class="action-button-group">
+              <button type="button" id="btn-confirm-exchange" class="btn-action-confirm">
+                <strong>Konfirmasi Kuras</strong>
+              </button>
+              <button type="button" id="btn-dismiss-exchange" class="btn-action-dismiss" title="Tunda rekomendasi">
+                Tunda
+              </button>
+            </div>
+
+            <div id="exchange-progress-box" class="exchange-progress-box hidden">
+              <div class="progress-step-info">
+                <span id="exchange-step-text">Mengirim perintah ke ESP32...</span>
+                <span id="exchange-pct-text">0%</span>
+              </div>
+              <div class="progress-bar-track">
+                <div id="exchange-progress-bar" class="progress-bar-fill" style="width: 0%;"></div>
+              </div>
+              <button type="button" id="btn-abort-exchange" class="btn-abort-action">Stop Darurat</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROW 2 KOLOM KANAN: MUTU AIR KOLAM (ESP32) -->
+      <section class="dash-card card-water-quality">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h3>Mutu Air Kolam</h3>
+          </div>
+          <div class="mode-data-badge">
+            <span class="dot-pulse"></span>
+            <span id="data-source-label">ESP32 1 Hz</span>
+          </div>
+        </div>
+
+        <div class="sensors-grid">
+
+          <!-- SENSOR 1: pH -->
+          <div class="sensor-card" id="card-sensor-ph">
+            <div class="s-top">
+              <span class="s-name">pH Air</span>
+              <span class="s-badge badge-optimal" id="badge-ph-val">OPTIMAL</span>
+            </div>
+            <div class="s-main-val">
+              <span class="s-num" id="val-ph-display">7.15</span>
+              <span class="s-unit">pH</span>
+            </div>
+            <div class="s-bar-track">
+              <div id="bar-ph" class="s-bar-indicator optimal" style="left: 51%;"></div>
+            </div>
+          </div>
+
+          <!-- SENSOR 2: KEKERUHAN -->
+          <div class="sensor-card" id="card-sensor-turb">
+            <div class="s-top">
+              <span class="s-name">Kekeruhan</span>
+              <span class="s-badge badge-optimal" id="badge-turb-val">JERNIH</span>
+            </div>
+            <div class="s-main-val">
+              <span class="s-num" id="val-turb-display">8.2</span>
+              <span class="s-unit">NTU</span>
+            </div>
+            <div class="s-bar-track">
+              <div id="bar-turb" class="s-bar-fill-turb optimal" style="width: 8.2%;"></div>
+            </div>
+          </div>
+
+          <!-- SENSOR 3: LEVEL AIR -->
+          <div class="sensor-card" id="card-sensor-level">
+            <div class="s-top">
+              <span class="s-name">Level Air</span>
+              <span class="s-badge badge-optimal" id="badge-level-val">NORMAL</span>
+            </div>
+            <div class="s-main-val">
+              <span class="s-num" id="val-level-display">68.2</span>
+              <span class="s-unit">cm</span>
+            </div>
+            <div class="s-bar-track">
+              <div id="bar-level" class="s-bar-fill-level" style="width: 85%;"></div>
+            </div>
+          </div>
+
+          <!-- SENSOR 4: SUHU & HUJAN -->
+          <div class="sensor-card" id="card-sensor-temp">
+            <div class="s-top">
+              <span class="s-name">Suhu Air</span>
+              <span class="s-badge badge-optimal" id="badge-temp-val">IDEAL</span>
+            </div>
+            <div class="s-main-val">
+              <span class="s-num" id="val-temp-display">27.4</span>
+              <span class="s-unit">&deg;C</span>
+            </div>
+            <div class="s-sub-weather">
+              <span>Cuaca:</span>
+              <strong id="val-rain-display" class="text-optimal">Cerah</strong>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="actuators-status-strip" style="margin-top:14px;">
+          <div class="actuator-chips">
+            <div class="act-chip act-chip-ctrl" id="chip-valve-in">
+              <div class="act-chip-info">
+                <div class="act-chip-head">
+                  <span class="act-dot"></span>
+                  <span class="act-name">Katup IN</span>
+                </div>
+                <span class="act-state" id="state-val-in">Tertutup</span>
+              </div>
+              <button type="button" id="btn-manual-valve-in" class="btn-valve-toggle" title="Kontrol manual Valve IN (GPIO 25)">Buka</button>
+            </div>
+            <div class="act-chip act-chip-ctrl" id="chip-valve-out">
+              <div class="act-chip-info">
+                <div class="act-chip-head">
+                  <span class="act-dot"></span>
+                  <span class="act-name">Katup OUT</span>
+                </div>
+                <span class="act-state" id="state-val-out">Tertutup</span>
+              </div>
+              <button type="button" id="btn-manual-valve-out" class="btn-valve-toggle" title="Kontrol manual Valve OUT (GPIO 26)">Buka</button>
+            </div>
+            <div class="act-chip active" id="chip-pump">
+              <div class="act-chip-info">
+                <div class="act-chip-head">
+                  <span class="act-dot"></span>
+                  <span class="act-name">Pompa</span>
+                </div>
+                <span class="act-state" id="state-pump">Aktif</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROW 3 KOLOM KIRI: PETA 24-ZONA -->
+      <section class="dash-card card-zone-map">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h3>Peta 24-Zona (4&times;6)</h3>
+          </div>
+          <button type="button" id="btnExportZonesCsv" class="btn-micro-subtle" title="Unduh CSV 24 zona">
+            CSV
+          </button>
+        </div>
+
+        <div class="layer-control-wrap" style="margin-bottom:12px;">
+          <div class="layer-tabs" id="layerTabs">
+            <button type="button" class="layer-tab active" data-layer="coverage">Coverage</button>
+            <button type="button" class="layer-tab" data-layer="kesehatan">Kesehatan</button>
+            <button type="button" class="layer-tab" data-layer="biomassa">Biomassa</button>
+          </div>
+        </div>
+
+        <div id="heatmap" class="heatmap" role="group" aria-label="Peta 24 zona tanaman" style="margin-bottom:10px;"></div>
+        <div id="legendStatus" class="legend" style="margin-bottom:10px;"></div>
+        <div id="zoneDetail" class="zone-detail hidden" aria-live="polite"></div>
+
+        <div class="dash-dist-section">
+          <div class="dash-dist-col">
+            <h4>Distribusi Status Panen (24 Zona)</h4>
+            <div id="dashDistStatus" class="dist"></div>
+            <div id="dashLegendStatus" class="legend"></div>
+          </div>
+          <div class="dash-dist-col">
+            <h4>Distribusi Kesehatan Daun</h4>
+            <div id="dashDistKes" class="dist"></div>
+            <div id="dashLegendKes" class="legend"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROW 3 KOLOM KANAN: RIWAYAT AKSI -->
+      <section class="dash-card card-action-log">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h3>Riwayat Aksi</h3>
+          </div>
+        </div>
+        <div class="table-responsive" style="max-height:170px;overflow-y:auto;">
+          <table class="dash-table">
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>pH</th>
+                <th>NTU</th>
+                <th>Kuras</th>
+                <th>Volume</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="log-table-body">
+              <tr>
+                <td>Standby</td>
+                <td><span class="tag-opt">7.15</span></td>
+                <td>8.2</td>
+                <td><strong>0.00%</strong></td>
+                <td>0 L</td>
+                <td><span class="tag-opt">PRIMA</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ====================================================
+         4. BAGIAN BAWAH: SIKLUS PERTUMBUHAN 30 HARI (DEFAULT TERTUTUP)
+         ==================================================== -->
+    <section class="dash-card dash-bottom-section">
+      <div class="card-header" style="cursor:pointer;" id="toggle-growth-section">
+        <div class="card-title-group">
+          <h3>Siklus Pertumbuhan Tanaman (Maks. 3 Siklus FIFO &amp; Live Pi)</h3>
+        </div>
+        <button type="button" class="btn-micro" id="btn-toggle-growth-view">Tutup Panel</button>
+      </div>
+
+      <div id="growth-panel-content">
+        <!-- Retention Banner -->
+        <aside class="retention-banner">
+          <div class="retention-info">
+            <span class="status-pill status-ready" style="font-weight:700;font-size:11px;">RETENSI</span>
+            <div>
+              <strong>Kebijakan Retensi Multi-Siklus (Maks. 3 Siklus / FIFO):</strong>
+              <p class="muted" style="margin: 2px 0 0;">Menyimpan frame terbaik harian selama 1 siklus panen (30 hari) serta sinkronisasi foto Capture Live Raspberry Pi. Sistem menyimpan maksimal <strong>3 siklus terakhir</strong> secara FIFO.</p>
+            </div>
+          </div>
+          <div class="retention-badge-group">
+            <span id="retentionStatusBadge" class="badge badge-live">3 / 3 SIKLUS TERSIMPAN</span>
+          </div>
+        </aside>
+
+        <!-- Cycle Selector, Phase Filter & Export Buttons -->
+        <div class="growth-toolbar">
+          <div class="cycle-tabs" id="cycleTabs">
+            <!-- Populated by JS: live_1, video_dataset, Siklus 1, 2, 3 -->
+          </div>
+          <div class="phase-filters" id="phaseFilters">
+            <button type="button" class="filter-btn active" data-phase="all">Semua (H1–30)</button>
+            <button type="button" class="filter-btn" data-phase="Benih">Benih (H1–5)</button>
+            <button type="button" class="filter-btn" data-phase="Bibit">Bibit (H6–12)</button>
+            <button type="button" class="filter-btn" data-phase="Vegetatif">Vegetatif (H13–21)</button>
+            <button type="button" class="filter-btn" data-phase="Siap Panen">Siap Panen (H22–30)</button>
+          </div>
+          <div class="growth-action-buttons">
+            <button type="button" id="btnExportCycleCsv" class="btn-pill-subtle" title="Unduh dataset siklus 30 hari dalam format CSV untuk analisis Excel">
+              Unduh Dataset CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Cycle Summary Cards (5 KPIs) -->
+        <section class="cards" aria-label="Ringkasan Siklus">
+          <article class="card stat">
+            <h2>Status Siklus</h2>
+            <p class="stat-value"><span id="growthCycleStatus">—</span></p>
+            <p class="muted" id="growthCyclePeriod">—</p>
+          </article>
+          <article class="card stat">
+            <h2>Hari Berjalan</h2>
+            <p class="stat-value"><span id="growthDaysCount">—</span><span class="unit">/ 30 Hari</span></p>
+            <p class="muted" id="growthProgressPct">—% siklus terpenuhi</p>
+          </article>
+          <article class="card stat">
+            <h2>Puncak Coverage</h2>
+            <p class="stat-value"><span id="growthMaxCoverage">—</span><span class="unit">%</span></p>
+            <p class="muted" id="growthCovTarget">Target panen: &ge; 80%</p>
+          </article>
+          <article class="card stat">
+            <h2>Rata-rata PSI (Stres)</h2>
+            <p class="stat-value"><span id="growthAvgPSI">—</span><span class="unit">/ 100</span></p>
+            <p class="muted" id="growthPsiStatus">Kondisi tanaman optimal</p>
+          </article>
+          <article class="card stat">
+            <h2>Estimasi Hasil Panen</h2>
+            <p class="stat-value"><span id="growthYield">—</span><span class="unit">kg</span></p>
+            <p class="muted">Tanaman segar per bed</p>
+          </article>
+        </section>
+
+        <!-- Growth Chart -->
+        <article class="card" style="margin-bottom: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+            <h2>Kurva Pertumbuhan &amp; Indeks Stres (Hari 1 s/d 30)</h2>
+            <div class="legend" style="margin: 0;">
+              <span><i style="background: #22c55e;"></i> Coverage (%)</span>
+              <span><i style="background: #ef4444;"></i> PSI / Stres</span>
+              <span><i style="background: rgba(255,255,255,0.4); border-top: 1px dashed #fff;"></i> Ambang Siap Panen (55%)</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="growthChart" height="150" aria-label="Grafik kurva pertumbuhan tanaman 30 hari"></canvas>
+            <div id="growthChartTip" class="chart-tip hidden"></div>
+          </div>
+        </article>
+
+        <!-- Dual-Axis Cross-Correlation Chart -->
+        <article class="card" style="margin-bottom: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+            <div>
+              <h2 style="margin: 0;">Analisis Korelasi Silang: Mutu Air Kolam vs Kanopi Tanaman (Dual-Axis)</h2>
+              <p class="muted" style="margin: 2px 0 0;">Korelasi dinamis antara parameter air kolam ESP32 (pH &amp; Kekeruhan) terhadap respons stres kanopi tanaman RPi 4 (PSI &amp; Coverage).</p>
+            </div>
+            <div class="legend" style="margin: 0;">
+              <span><i style="background: #38bdf8;"></i> pH Air (Sumbu Kiri)</span>
+              <span><i style="background: #f59e0b;"></i> Kekeruhan NTU (Sumbu Kiri)</span>
+              <span><i style="background: #22c55e;"></i> Coverage % (Sumbu Kanan)</span>
+              <span><i style="background: #ef4444;"></i> PSI Stres (Sumbu Kanan)</span>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="correlationChart" height="170" aria-label="Grafik korelasi mutu air kolam terhadap indeks stres tanaman"></canvas>
+            <div id="correlationChartTip" class="chart-tip hidden"></div>
+          </div>
+
+          <div class="correlation-stats-grid">
+            <div class="corr-stat-item">
+              <span class="muted">Korelasi Pearson (Kekeruhan &amp; PSI)</span>
+              <strong class="text-warning" id="corrValTurbPsi">+0.68 (Korelasi Positif Sedang-Kuat)</strong>
+            </div>
+            <div class="corr-stat-item">
+              <span class="muted">Waktu Jeda Respon Tanaman (Lag Time)</span>
+              <strong id="corrValLag">~36–48 Jam Pasca Kekeruhan Naik</strong>
+            </div>
+            <div class="corr-stat-item">
+              <span class="muted">Efektivitas Pergantian Air Sugeno</span>
+              <strong class="text-optimal" id="corrValEffect">Reduksi Kekeruhan -62% &amp; Stabilisasi PSI</strong>
+            </div>
+          </div>
+
+          <div class="correlation-insight-note">
+            <strong>Catatan Dinamika Agronomi:</strong>
+            <span id="corrInsightText">Data empiris menunjukkan peningkatan kekeruhan akibat pakan dan metabolit ikan berkorelasi dengan peningkatan indeks klorosis daun pada rentang 2 hari berikutnya. Eksekusi konfirmasi katup pengurasan berhasil mengembalikan kejernihan air dan mencegah nekrosis permanen.</span>
+          </div>
+        </article>
+
+        <!-- Daily Best Frame Timeline -->
+        <article class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+            <div>
+              <h2 style="margin: 0;">Galeri Frame Terbaik Harian (Acuan Pertumbuhan)</h2>
+              <p class="muted" style="margin: 2px 0 0;">Frame terbaik per hari &amp; hasil capture live Raspberry Pi dari benih hingga siap panen. Klik kartu untuk melihat detail &amp; anotasi grid 4x6.</p>
+            </div>
+            <span id="growthCountLabel" class="muted">Menampilkan 30 hari</span>
+          </div>
+          <div id="growthTimeline" class="growth-grid">
+            <!-- Cards populated by JS -->
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="dash-footer">
+      <div class="footer-inner">
+        <span>Eco Farm UNNES &bull; Dashboard Pengelola</span>
+        <span class="muted">&copy; 2026 Teknik Komputer FT UNNES</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ====================================================
+       5. MODAL PENGATURAN KONEKSI HARDWARE (IP & PORT)
+       ==================================================== -->
+  <div id="modal-db-config" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Pengaturan Alamat Jaringan Perangkat</h3>
+        <button id="btn-close-db-config" class="btn-modal-close" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+          Konfigurasi alamat endpoint REST API ESP32 dan stream kamera Raspberry Pi 4B:
+        </p>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="input-api-endpoint">URL Endpoint Telemetri ESP32 / Server API:</label>
+          <input type="text" id="input-api-endpoint" class="form-input" value="http://localhost:8080/api/aquaponik/data">
+          <small class="text-muted">Menerima aliran data pH, kekeruhan, suhu, level air, dan status katup.</small>
+        </div>
+        <div class="form-group" style="margin-bottom:16px;">
+          <label for="input-cam-ip">Alamat IP Kamera Raspberry Pi (WiFi / Tailscale):</label>
+          <input type="text" id="input-cam-ip" class="form-input" value="10.11.0.98">
+          <small class="text-muted">Port default MJPEG: 8787 (misal 10.11.0.98 atau 100.123.187.56).</small>
+        </div>
+        <div class="modal-actions-row">
+          <button id="btn-test-connection" class="btn-small-subtle" type="button">Uji Koneksi</button>
+          <button id="btn-save-db-config" class="btn-small-primary" type="button">Simpan &amp; Terapkan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       6. MODAL KELOLA DATA CAPTURE KAMERA
+       ==================================================== -->
+  <div id="modal-manage-captures" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 740px; width: 94%;">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;">Kelola Data Capture Kamera</h3>
+          <small id="manageCapturesSummary" style="color:#94a3b8;font-size:11.5px;">Memuat arsip foto...</small>
+        </div>
+        <button id="btn-close-manage-captures" class="btn-modal-close" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="cap-mgr-toolbar">
+          <div class="camera-switch-panel" role="group" aria-label="Filter Sumber Capture">
+            <button type="button" class="switch-btn cap-filter-btn active" data-cap-filter="all">Semua</button>
+            <button type="button" class="switch-btn cap-filter-btn" data-cap-filter="auto_1h">Auto 1 Jam</button>
+            <button type="button" class="switch-btn cap-filter-btn" data-cap-filter="manual_capture">Manual</button>
+          </div>
+          <input type="text" id="inputSearchCaptures" class="form-input" placeholder="Cari nama file / waktu..." style="max-width:200px;padding:5px 10px;font-size:12px;">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <label style="font-size:11.5px;color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="chkSelectAllCaptures"> Pilih Semua
+            </label>
+            <button type="button" id="btnDeleteSelectedCaptures" class="cap-mgr-btn danger">Hapus Terpilih</button>
+            <button type="button" id="btnClearAllCaptures" class="cap-mgr-btn danger">Bersihkan Semua</button>
+          </div>
+        </div>
+        <div id="manageCapturesList" class="cap-mgr-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       7. MODAL PREVIEW DETAIL HARI / FOTO SIKLUS PERTUMBUHAN
+       ==================================================== -->
+  <div id="growthModal" class="growth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalDayTitle">
+    <div class="growth-modal-backdrop" id="growthModalBackdrop"></div>
+    <div class="growth-modal-content">
+      <button type="button" class="growth-modal-close" id="growthModalClose" aria-label="Tutup preview">&times;</button>
+      <div class="growth-modal-body">
+        <div class="growth-modal-img-col">
+          <div class="modal-view-toggle" id="modalViewToggle">
+            <button type="button" id="btnViewAnno" class="toggle-btn active">Grid 4x6 &amp; Anotasi CV</button>
+            <button type="button" id="btnViewRaw" class="toggle-btn">Frame Asli Video</button>
+          </div>
+          <img id="modalImg" src="" alt="Frame terbaik tanaman" class="growth-modal-img">
+          <p id="modalBestHour" class="muted" style="text-align: center; margin-top: 8px; font-size: 0.82rem;"></p>
+        </div>
+        <div class="growth-modal-info-col">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-right: 42px; gap: 10px;">
+            <h2 id="modalDayTitle" style="font-size: 1.2rem; margin: 0;">HARI 01</h2>
+            <span id="modalFaseBadge" class="fase-badge">Benih</span>
+          </div>
+          <p id="modalDate" class="muted" style="margin: 0 0 14px; font-size: 0.85rem;"></p>
+          <div class="modal-stats-grid">
+            <div class="modal-stat-box">
+              <span class="muted">Coverage</span>
+              <strong id="modalCoverage">0.0%</strong>
+            </div>
+            <div class="modal-stat-box">
+              <span class="muted">Status Panen</span>
+              <strong id="modalStatus">—</strong>
+            </div>
+            <div class="modal-stat-box">
+              <span class="muted">Indeks Stres (PSI)</span>
+              <strong id="modalPSI">0.0</strong>
+            </div>
+            <div class="modal-stat-box">
+              <span class="muted">Kesehatan</span>
+              <strong id="modalKesehatan">Sehat</strong>
+            </div>
+            <div class="modal-stat-box">
+              <span class="muted">Zona Siap Panen</span>
+              <strong id="modalReadyZones">0 / 24</strong>
+            </div>
+            <div class="modal-stat-box">
+              <span class="muted">Pencahayaan</span>
+              <strong id="modalScore">Optimal (11:00)</strong>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <h2 style="font-size: 0.82rem;">Catatan Observasi Agronomi</h2>
+            <p id="modalCatatan" class="reko" style="margin: 0;"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS LOGIKA TERPADU -->
+  <script src="./firebase-config.js"></script>
+  <script src="./local-config.js"></script>
+  <script type="module" src="./src/dashboard.js?v=5.0"></script>
+  <script type="module" src="./monitoring.js?v=6.9"></script>
+
+  <script>
+    // Inisialisasi Toggle Panel Siklus Pertumbuhan di Bawah
+    document.addEventListener("DOMContentLoaded", () => {
+      const toggleBtn = document.getElementById("btn-toggle-growth-view");
+      const toggleHeader = document.getElementById("toggle-growth-section");
+      const panelContent = document.getElementById("growth-panel-content");
+
+      function togglePanel() {
+        if (!panelContent) return;
+        panelContent.classList.toggle("hidden");
+        const isHidden = panelContent.classList.contains("hidden");
+        if (toggleBtn) {
+          toggleBtn.textContent = isHidden ? "Buka Panel" : "Tutup Panel";
+        }
+        if (!isHidden && window.onGrowthTabSelected) {
+          window.onGrowthTabSelected();
+        }
+      }
+
+      if (toggleBtn) toggleBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePanel(); });
+      if (toggleHeader) toggleHeader.addEventListener("click", togglePanel);
+
+      // Modal Pengaturan Jaringan Hardware & IP Kamera
+      const btnOpenDb = document.getElementById("btn-open-db-config");
+      const btnCloseDb = document.getElementById("btn-close-db-config");
+      const modalDb = document.getElementById("modal-db-config");
+      const btnSaveDb = document.getElementById("btn-save-db-config");
+      const btnTestDb = document.getElementById("btn-test-connection");
+
+      const showModal = () => { if (modalDb) modalDb.classList.remove("hidden"); };
+      const hideModal = () => { if (modalDb) modalDb.classList.add("hidden"); };
+
+      if (btnOpenDb) btnOpenDb.addEventListener("click", showModal);
+      if (btnCloseDb) btnCloseDb.addEventListener("click", hideModal);
+      if (btnSaveDb) {
+        btnSaveDb.addEventListener("click", () => {
+          hideModal();
+        });
+      }
+      if (modalDb) {
+        modalDb.addEventListener("click", (e) => {
+          if (e.target === modalDb) hideModal();
+        });
+      }
+    });
+  </script>
+</body>
+</html>

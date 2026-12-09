@@ -37,7 +37,7 @@ def get_token():
         t = token_file.read_text(encoding="utf-8").strip()
         if t:
             return t
-    return "iPcqot-pKrDzvImXynH_QDfq"
+    return os.environ.get("KANGKUNG_CAMERA_TOKEN", "")
 
 
 def get_tailscale_ip():

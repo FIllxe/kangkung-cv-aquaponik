@@ -322,29 +322,67 @@ def siklus(cfg, smoother):
     return True
 
 
+def dalam_jendela_aktif(cfg, now=None):
+    """Cek apakah waktu lokal berada di jendela capture aktif (mis. [[7, 9], [15, 18]])."""
+    windows = cfg.get("jendela_aktif_jam")
+    if not windows:
+        return True
+    dt = now or datetime.now()
+    now_min = dt.hour * 60 + dt.minute
+    for w in windows:
+        if isinstance(w, (list, tuple)) and len(w) == 2:
+            start_min = int(w[0]) * 60
+            end_min = int(w[1]) * 60 + 5  # toleransi +5 menit di batas akhir (mis. 09:00 / 18:00)
+            if start_min <= now_min <= end_min:
+                return True
+    return False
+
+
+def format_jendela_aktif(cfg):
+    windows = cfg.get("jendela_aktif_jam")
+    if not windows:
+        return "24 jam"
+    parts = [f"{int(w[0]):02d}:00-{int(w[1]):02d}:00" for w in windows if isinstance(w, (list, tuple)) and len(w) == 2]
+    return " & ".join(parts) + " WIB" if parts else "24 jam"
+
+
 def main():
     cfg = load_config()
     smoother = CornerSmoother(alpha=0.2)
+    jadwal_str = format_jendela_aktif(cfg)
     print(f"[START] {cfg['device_id']}  interval={cfg['interval_menit']}m  "
-          f"maks suhu={cfg['suhu_maks_c']}C")
+          f"maks suhu={cfg['suhu_maks_c']}C  jadwal={jadwal_str}", flush=True)
 
     if "--test" in sys.argv:
         siklus(cfg, smoother)
         n = firebase_uplink.sync_outbox(cfg)
-        print(f"[TEST] selesai. terkirim={n} (sisanya di outbox/)")
+        print(f"[TEST] selesai. terkirim={n} (sisanya di outbox/)", flush=True)
         return
 
+    idle_terakhir_log = 0.0
     while True:
         try:
-            siklus(cfg, smoother)
-            n = firebase_uplink.sync_outbox(cfg)
-            if n:
-                print(f"[UPLINK] {n} dokumen terkirim")
+            cfg = load_config()
+            if dalam_jendela_aktif(cfg):
+                siklus(cfg, smoother)
+                n = firebase_uplink.sync_outbox(cfg)
+                if n:
+                    print(f"[UPLINK] {n} dokumen terkirim", flush=True)
+                time.sleep(cfg["interval_menit"] * 60)
+            else:
+                now_m = time.monotonic()
+                if now_m - idle_terakhir_log >= 1800:
+                    print(f"[IDLE] {datetime.now().strftime('%H:%M')} WIB di luar jadwal aktif "
+                          f"({format_jendela_aktif(cfg)}) — kamera standby hemat panas.", flush=True)
+                    idle_terakhir_log = now_m
+                # Tetap sinkronkan outbox lama jika ada, tanpa menyalakan kamera
+                firebase_uplink.sync_outbox(cfg)
+                time.sleep(300)  # cek ulang tiap 5 menit
         except KeyboardInterrupt:
             raise
         except Exception as e:
-            print(f"[ERROR] {e} (lanjut siklus berikutnya)")
-        time.sleep(cfg["interval_menit"] * 60)
+            print(f"[ERROR] {e} (lanjut siklus berikutnya)", flush=True)
+            time.sleep(60)
 
 
 if __name__ == "__main__":
