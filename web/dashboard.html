@@ -566,9 +566,9 @@
     <div class="auth-card">
       <div class="auth-badge-icon" style="font-weight:800;font-size:12px;color:var(--green-bright);letter-spacing:1px;">AUTH</div>
       <div class="auth-header">
-        <span class="auth-subtag">ECO FARM UNNES • RESTRICTED ACCESS</span>
+        <span class="auth-subtag">ECO FARM UNNES</span>
         <h2>Dashboard Pengelola</h2>
-        <p>Silakan masukkan kata sandi pengelola untuk mengakses telemetri perangkat keras dan kendali aktuator.</p>
+        <p>Masukkan kata sandi untuk membuka dashboard.</p>
       </div>
 
       <form id="auth-form" class="auth-form" autocomplete="off" onsubmit="return false;">
@@ -577,7 +577,7 @@
         <input type="password" name="fake_password_decoy" style="display:none !important;" tabindex="-1" autocomplete="off" aria-hidden="true">
 
         <div class="input-group">
-          <label for="admin-pass">Kata Sandi Pengelola</label>
+          <label for="admin-pass">Kata Sandi</label>
           <div class="password-field-wrap">
             <input 
               type="password" 
@@ -601,10 +601,10 @@
           <span class="hint-text">Kata sandi diberikan oleh pengelola Eco Farm.</span>
         </div>
 
-        <button type="submit" class="btn-auth-submit">Buka Dashboard Pengelola</button>
+        <button type="submit" class="btn-auth-submit">Masuk</button>
       </form>
 
-      <a href="./index.html" class="btn-auth-back">&larr; Kembali ke Halaman Utama</a>
+      <a href="./index.html" class="btn-auth-back">&larr; Kembali ke Beranda</a>
     </div>
   </div>
 
@@ -622,37 +622,37 @@
           </div>
           <div class="dash-brand-info">
             <strong>DASHBOARD PENGELOLA</strong>
-            <small>Eco Farm UNNES &bull; Kangkung (<em>Ipomoea aquatica</em>)</small>
+            <small>Eco Farm UNNES</small>
           </div>
         </a>
       </div>
 
       <!-- LIVE SYSTEM STATUS PILLS -->
       <div class="dash-status-strip">
-        <div class="status-pill status-online" id="status-esp32" title="Status Komunikasi ESP32">
+        <div class="status-pill status-online" id="status-esp32" title="Koneksi sensor kualitas air">
           <span class="status-dot"></span>
-          <span>ESP32 <strong>Live</strong></span>
+          <span>Sensor Air <strong>Live</strong></span>
         </div>
-        <div class="status-pill status-online" id="status-raspy" title="Status Raspberry Pi 4 Vision">
+        <div class="status-pill status-online" id="status-raspy" title="Kamera bed tanaman">
           <span class="status-dot"></span>
-          <span>RPi 4 <strong>Live</strong></span>
+          <span>Kamera <strong>Live</strong></span>
         </div>
-        <div class="status-pill status-sync" id="status-db" title="Status Aliran Data Hardware">
+        <div class="status-pill status-sync" id="status-db" title="Koneksi database">
           <span class="status-dot"></span>
-          <span>DB <strong>Live</strong></span>
+          <span>Database <strong>Live</strong></span>
         </div>
       </div>
 
       <!-- HEADER ACTION BUTTONS -->
       <div class="dash-header-right">
         <span class="live-clock" id="live-clock">--:--:-- WIB</span>
-        <button id="btn-open-db-config" class="btn-pill-subtle" title="Konfigurasi IP Kamera &amp; Port ESP32">
-          <span>Setup</span>
+        <button id="btn-open-db-config" class="btn-pill-subtle" title="Pengaturan koneksi">
+          <span>Pengaturan</span>
         </button>
-        <a href="./simulasi.html" class="btn-pill-subtle" title="Buka Simulasi 3D Digital Twin">
+        <a href="./simulasi.html" class="btn-pill-subtle" title="Buka simulasi 3D">
           <span>Simulasi 3D</span>
         </a>
-        <button id="btn-logout" class="btn-pill-danger" title="Kunci Kembali Dashboard">
+        <button id="btn-logout" class="btn-pill-danger" title="Keluar dari dashboard">
           <span>Keluar</span>
         </button>
       </div>
@@ -668,17 +668,17 @@
         <p class="kpi-sub" id="sysNote">menunggu sinkronisasi…</p>
       </article>
       <article class="kpi-card">
-        <h4>Status Panen (Siap)</h4>
+        <h4>Zona Siap Panen</h4>
         <div class="kpi-val-row"><span id="dashZonaSiap">0</span><span class="kpi-unit">/ 24 zona</span></div>
         <p class="kpi-sub" id="dashPersenSiap">0.0% dari total zona</p>
       </article>
       <article class="kpi-card">
-        <h4>Indeks Stres (PSI)</h4>
+        <h4>Indeks Stres Tanaman</h4>
         <div class="kpi-val-row"><span id="dashPSI">0</span><span class="kpi-unit">/ 100</span></div>
-        <p class="kpi-sub">makin tinggi = makin stres</p>
+        <p class="kpi-sub">0 sehat &middot; 100 stres berat</p>
       </article>
       <article class="kpi-card">
-        <h4>Suhu Raspberry Pi</h4>
+        <h4>Suhu Perangkat</h4>
         <div class="kpi-val-row"><span id="dashSuhu">–</span><span class="kpi-unit">&deg;C</span></div>
         <p class="kpi-sub" id="dashSuhuNote">ambang aman 75 &deg;C</p>
       </article>
@@ -693,17 +693,16 @@
       <section class="dash-card card-camera-view">
         <div class="card-header">
           <div class="card-title-group">
-            <h3>Kamera Monitoring Bed Tanaman</h3>
-            <span class="species-chip-inline"><em>Ipomoea aquatica</em> · RPi 4 Top-Down Vision</span>
+            <h3>Kamera Bed Tanaman</h3>
           </div>
           <div class="camera-switch-panel">
-            <button id="dashBtnMonitor" class="switch-btn" type="button" title="Live Video Monitoring (AI) Real-Time">
-              <span class="dot-status dot-green"></span> Monitoring (AI)
+            <button id="dashBtnMonitor" class="switch-btn" type="button" title="Tampilkan video langsung">
+              <span class="dot-status dot-green"></span> Live
             </button>
-            <button id="dashBtnCapture" class="switch-btn active" type="button" title="Capture &amp; Proses AI (Grid 24-Zona, Kesiapan Panen &amp; Filter Warna)">
-              <span class="dot-status dot-cyan"></span> Capture Image
+            <button id="dashBtnCapture" class="switch-btn active" type="button" title="Ambil foto dan analisis">
+              <span class="dot-status dot-cyan"></span> Ambil Foto
             </button>
-            <button id="dashBtnCamSettings" class="btn-icon-setting" type="button" title="Pengaturan IP Kamera (WiFi / Tailscale)">Setup IP</button>
+            <button id="dashBtnCamSettings" class="btn-icon-setting" type="button" title="Atur alamat kamera">Atur Kamera</button>
           </div>
         </div>
 
@@ -718,27 +717,27 @@
               Filter Daun
             </span>
           </div>
-          <div class="camera-switch-panel leaf-switch-panel filter-pill-group" role="group" aria-label="Filter Spektrum Warna Daun">
-            <button type="button" class="switch-btn leaf-btn btn-filter-color active" data-color="all" title="Tampilkan seluruh warna alami bed (Full RGB)">
+          <div class="camera-switch-panel leaf-switch-panel filter-pill-group" role="group" aria-label="Filter warna daun">
+            <button type="button" class="switch-btn leaf-btn btn-filter-color active" data-color="all" title="Tampilkan semua warna">
               <span class="dot-status dot-cyan color-dot dot-all"></span>
               <span class="btn-label">Semua</span>
             </button>
-            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="green" title="Sorot daun hijau sehat (klorofil)">
+            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="green" title="Sorot daun hijau (sehat)">
               <span class="dot-status dot-green color-dot"></span>
-              <span class="btn-label">Hijau (Sehat)</span>
+              <span class="btn-label">Hijau</span>
             </button>
-            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="yellow" title="Deteksi daun kuning (stres klorosis)">
+            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="yellow" title="Sorot daun kuning (klorosis)">
               <span class="dot-status dot-amber color-dot dot-yellow"></span>
-              <span class="btn-label">Kuning (Klorosis)</span>
+              <span class="btn-label">Kuning</span>
             </button>
-            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="brown" title="Deteksi daun cokelat/kering (nekrosis)">
+            <button type="button" class="switch-btn leaf-btn btn-filter-color" data-color="brown" title="Sorot daun cokelat (nekrosis)">
               <span class="dot-status dot-brown color-dot"></span>
-              <span class="btn-label">Cokelat (Nekrosis)</span>
+              <span class="btn-label">Cokelat</span>
             </button>
           </div>
           <div class="filter-stats-badge leaf-filter-badge-status" id="dashFilterStatsBadge">
             <span class="dot-status dot-cyan stats-dot" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8;"></span>
-            <span class="stats-text">Normal · Full RGB</span>
+            <span class="stats-text">Semua warna</span>
           </div>
         </div>
 
@@ -753,7 +752,7 @@
           <!-- Snapshot Beranotasi & Live MJPEG Element & Filter Canvas -->
           <img id="dashSnapshot" class="camera-canvas-el" src="latest_snapshot.jpg" alt="Snapshot bed tanaman terkini" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
           <canvas id="dashFilterCanvas" class="camera-canvas-el hidden" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></canvas>
-          <img id="dashLiveStream" class="camera-stream-el hidden" alt="Live Stream Kamera Raspberry Pi" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
+          <img id="dashLiveStream" class="camera-stream-el hidden" alt="Video langsung kamera" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
 
           <div id="dashStreamOverlay" class="stream-overlay hidden">
             <div class="stream-spinner"></div>
@@ -764,19 +763,18 @@
           <div class="camera-hud-overlay">
             <div class="hud-top">
               <span class="hud-tag rec-dot"><span class="status-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;"></span>LIVE</span>
-              <span class="hud-tag" id="hud-res">1920&times;1080</span>
             </div>
           </div>
         </div>
 
         <!-- INFORMASI CAPTION SNAPSHOT DI BAWAH GAMBAR -->
-        <figcaption id="dashSnapshotNote" class="camera-caption-bar">Foto monitoring bed tanaman real-time.</figcaption>
+        <figcaption id="dashSnapshotNote" class="camera-caption-bar">Foto terbaru bed tanaman.</figcaption>
 
         <!-- GALERI FOTO TERSIMPAN DI WEB (AUTO 1 JAM & CAPTURE) -->
         <div id="dashSavedCapturesWrap" class="saved-captures-strip">
           <div class="saved-captures-head">
-            <span>Foto Tersimpan di Web (Auto 1 Jam &amp; Capture)</span>
-            <button type="button" id="dashBtnManageCaptures" class="btn-manage-captures">Kelola Data</button>
+            <span>Foto Tersimpan</span>
+            <button type="button" id="dashBtnManageCaptures" class="btn-manage-captures">Kelola</button>
           </div>
           <div id="dashSavedCapturesList" class="saved-captures-list"></div>
         </div>
@@ -799,7 +797,7 @@
             <div class="v-bar"><div id="bar-brown" style="width: 6.0%;"></div></div>
           </div>
           <div class="vision-metric-item metric-psi">
-            <div class="v-label">Indeks PSI</div>
+            <div class="v-label">Indeks Stres</div>
             <div class="v-val highlight-psi" id="val-psi-score">11.8%</div>
             <span class="status-badge badge-optimal" id="badge-psi-status">Prima</span>
           </div>
@@ -809,7 +807,7 @@
         <div class="camera-reco-strip">
           <p id="dashRekomen" class="reko" style="font-size:13px;line-height:1.5;color:var(--text-white);background:rgba(0,0,0,0.25);padding:9px 12px;border-radius:8px;border-left:3px solid var(--green-bright);margin:0;">Kanopi sehat, sirkulasi kolam optimal.</p>
           <details class="minimal-details">
-            <summary>Parameter teknis fuzzy</summary>
+            <summary>Detail perhitungan</summary>
             <div id="dashFuzzy" class="chips"></div>
           </details>
         </div>
@@ -819,24 +817,24 @@
       <section class="dash-card card-decision-spk">
         <div class="card-header">
           <div class="card-title-group">
-            <h3>SPK Fuzzy Sugeno</h3>
+            <h3>Rekomendasi Pengurasan</h3>
           </div>
         </div>
 
         <div class="spk-decision-box" id="spk-decision-box">
           <div class="spk-meta-row">
             <div class="spk-output-main">
-              <span class="spk-sub">Rekomendasi Kuras (z)</span>
+              <span class="spk-sub">Volume kuras disarankan</span>
               <div class="spk-huge-number" id="spk-z-val">0.00%</div>
               <span class="spk-volume-calc" id="spk-volume-val">~ 0 Liter</span>
             </div>
             <div class="spk-badges-col">
               <div class="spk-badge-item">
-                <small>URGENCY</small>
+                <small>URGENSI</small>
                 <strong class="text-optimal" id="spk-urgency-text">Aman</strong>
               </div>
               <div class="spk-badge-item">
-                <small>ATURAN</small>
+                <small>ATURAN AKTIF</small>
                 <span id="spk-firing-rules-count">3 aktif</span>
               </div>
             </div>
@@ -854,7 +852,7 @@
 
             <div id="exchange-progress-box" class="exchange-progress-box hidden">
               <div class="progress-step-info">
-                <span id="exchange-step-text">Mengirim perintah ke ESP32...</span>
+                <span id="exchange-step-text">Mengirim perintah...</span>
                 <span id="exchange-pct-text">0%</span>
               </div>
               <div class="progress-bar-track">
@@ -874,7 +872,7 @@
           </div>
           <div class="mode-data-badge">
             <span class="dot-pulse"></span>
-            <span id="data-source-label">ESP32 1 Hz</span>
+            <span id="data-source-label">Live</span>
           </div>
         </div>
 
@@ -953,7 +951,7 @@
                 </div>
                 <span class="act-state" id="state-val-in">Tertutup</span>
               </div>
-              <button type="button" id="btn-manual-valve-in" class="btn-valve-toggle" title="Kontrol manual Valve IN (GPIO 25)">Buka</button>
+              <button type="button" id="btn-manual-valve-in" class="btn-valve-toggle" title="Buka/tutup katup masuk">Buka</button>
             </div>
             <div class="act-chip act-chip-ctrl" id="chip-valve-out">
               <div class="act-chip-info">
@@ -963,7 +961,7 @@
                 </div>
                 <span class="act-state" id="state-val-out">Tertutup</span>
               </div>
-              <button type="button" id="btn-manual-valve-out" class="btn-valve-toggle" title="Kontrol manual Valve OUT (GPIO 26)">Buka</button>
+              <button type="button" id="btn-manual-valve-out" class="btn-valve-toggle" title="Buka/tutup katup keluar">Buka</button>
             </div>
             <div class="act-chip active" id="chip-pump">
               <div class="act-chip-info">
@@ -982,16 +980,16 @@
       <section class="dash-card card-zone-map">
         <div class="card-header">
           <div class="card-title-group">
-            <h3>Peta 24-Zona (4&times;6)</h3>
+            <h3>Peta Zona Bed</h3>
           </div>
-          <button type="button" id="btnExportZonesCsv" class="btn-micro-subtle" title="Unduh CSV 24 zona">
-            CSV
+          <button type="button" id="btnExportZonesCsv" class="btn-micro-subtle" title="Unduh data zona (CSV)">
+            Unduh CSV
           </button>
         </div>
 
         <div class="layer-control-wrap" style="margin-bottom:12px;">
           <div class="layer-tabs" id="layerTabs">
-            <button type="button" class="layer-tab active" data-layer="coverage">Coverage</button>
+            <button type="button" class="layer-tab active" data-layer="coverage">Tutupan</button>
             <button type="button" class="layer-tab" data-layer="kesehatan">Kesehatan</button>
             <button type="button" class="layer-tab" data-layer="biomassa">Biomassa</button>
           </div>
@@ -1003,12 +1001,12 @@
 
         <div class="dash-dist-section">
           <div class="dash-dist-col">
-            <h4>Distribusi Status Panen (24 Zona)</h4>
+            <h4>Status Panen</h4>
             <div id="dashDistStatus" class="dist"></div>
             <div id="dashLegendStatus" class="legend"></div>
           </div>
           <div class="dash-dist-col">
-            <h4>Distribusi Kesehatan Daun</h4>
+            <h4>Kesehatan Daun</h4>
             <div id="dashDistKes" class="dist"></div>
             <div id="dashLegendKes" class="legend"></div>
           </div>
@@ -1056,41 +1054,28 @@
     <section class="dash-card dash-bottom-section">
       <div class="card-header" style="cursor:pointer;" id="toggle-growth-section">
         <div class="card-title-group">
-          <h3>Siklus Pertumbuhan Tanaman (Maks. 3 Siklus FIFO &amp; Live Pi)</h3>
+          <h3>Siklus Pertumbuhan</h3>
         </div>
         <button type="button" class="btn-micro" id="btn-toggle-growth-view">Tutup Panel</button>
       </div>
 
       <div id="growth-panel-content">
-        <!-- Retention Banner -->
-        <aside class="retention-banner">
-          <div class="retention-info">
-            <span class="status-pill status-ready" style="font-weight:700;font-size:11px;">RETENSI</span>
-            <div>
-              <strong>Kebijakan Retensi Multi-Siklus (Maks. 3 Siklus / FIFO):</strong>
-              <p class="muted" style="margin: 2px 0 0;">Menyimpan frame terbaik harian selama 1 siklus panen (30 hari) serta sinkronisasi foto Capture Live Raspberry Pi. Sistem menyimpan maksimal <strong>3 siklus terakhir</strong> secara FIFO.</p>
-            </div>
-          </div>
-          <div class="retention-badge-group">
-            <span id="retentionStatusBadge" class="badge badge-live">3 / 3 SIKLUS TERSIMPAN</span>
-          </div>
-        </aside>
-
         <!-- Cycle Selector, Phase Filter & Export Buttons -->
         <div class="growth-toolbar">
           <div class="cycle-tabs" id="cycleTabs">
             <!-- Populated by JS: live_1, video_dataset, Siklus 1, 2, 3 -->
           </div>
           <div class="phase-filters" id="phaseFilters">
-            <button type="button" class="filter-btn active" data-phase="all">Semua (H1–30)</button>
+            <button type="button" class="filter-btn active" data-phase="all">Semua</button>
             <button type="button" class="filter-btn" data-phase="Benih">Benih (H1–5)</button>
             <button type="button" class="filter-btn" data-phase="Bibit">Bibit (H6–12)</button>
             <button type="button" class="filter-btn" data-phase="Vegetatif">Vegetatif (H13–21)</button>
             <button type="button" class="filter-btn" data-phase="Siap Panen">Siap Panen (H22–30)</button>
           </div>
           <div class="growth-action-buttons">
-            <button type="button" id="btnExportCycleCsv" class="btn-pill-subtle" title="Unduh dataset siklus 30 hari dalam format CSV untuk analisis Excel">
-              Unduh Dataset CSV
+            <span id="retentionStatusBadge" class="badge badge-live" title="Disimpan maksimal 3 siklus terakhir">3 / 3 siklus</span>
+            <button type="button" id="btnExportCycleCsv" class="btn-pill-subtle" title="Unduh data siklus (CSV)">
+              Unduh CSV
             </button>
           </div>
         </div>
@@ -1108,30 +1093,30 @@
             <p class="muted" id="growthProgressPct">—% siklus terpenuhi</p>
           </article>
           <article class="card stat">
-            <h2>Puncak Coverage</h2>
+            <h2>Tutupan Tertinggi</h2>
             <p class="stat-value"><span id="growthMaxCoverage">—</span><span class="unit">%</span></p>
             <p class="muted" id="growthCovTarget">Target panen: &ge; 80%</p>
           </article>
           <article class="card stat">
-            <h2>Rata-rata PSI (Stres)</h2>
+            <h2>Rata-rata Indeks Stres</h2>
             <p class="stat-value"><span id="growthAvgPSI">—</span><span class="unit">/ 100</span></p>
             <p class="muted" id="growthPsiStatus">Kondisi tanaman optimal</p>
           </article>
           <article class="card stat">
             <h2>Estimasi Hasil Panen</h2>
             <p class="stat-value"><span id="growthYield">—</span><span class="unit">kg</span></p>
-            <p class="muted">Tanaman segar per bed</p>
+            <p class="muted">Berat segar per bed</p>
           </article>
         </section>
 
         <!-- Growth Chart -->
         <article class="card" style="margin-bottom: 16px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-            <h2>Kurva Pertumbuhan &amp; Indeks Stres (Hari 1 s/d 30)</h2>
+            <h2>Kurva Pertumbuhan</h2>
             <div class="legend" style="margin: 0;">
-              <span><i style="background: #22c55e;"></i> Coverage (%)</span>
-              <span><i style="background: #ef4444;"></i> PSI / Stres</span>
-              <span><i style="background: rgba(255,255,255,0.4); border-top: 1px dashed #fff;"></i> Ambang Siap Panen (55%)</span>
+              <span><i style="background: #22c55e;"></i> Tutupan (%)</span>
+              <span><i style="background: #ef4444;"></i> Indeks Stres</span>
+              <span><i style="background: rgba(255,255,255,0.4); border-top: 1px dashed #fff;"></i> Siap Panen (55%)</span>
             </div>
           </div>
           <div class="chart-wrap">
@@ -1144,14 +1129,13 @@
         <article class="card" style="margin-bottom: 16px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
             <div>
-              <h2 style="margin: 0;">Analisis Korelasi Silang: Mutu Air Kolam vs Kanopi Tanaman (Dual-Axis)</h2>
-              <p class="muted" style="margin: 2px 0 0;">Korelasi dinamis antara parameter air kolam ESP32 (pH &amp; Kekeruhan) terhadap respons stres kanopi tanaman RPi 4 (PSI &amp; Coverage).</p>
+              <h2 style="margin: 0;">Kualitas Air vs Kondisi Tanaman</h2>
             </div>
             <div class="legend" style="margin: 0;">
-              <span><i style="background: #38bdf8;"></i> pH Air (Sumbu Kiri)</span>
-              <span><i style="background: #f59e0b;"></i> Kekeruhan NTU (Sumbu Kiri)</span>
-              <span><i style="background: #22c55e;"></i> Coverage % (Sumbu Kanan)</span>
-              <span><i style="background: #ef4444;"></i> PSI Stres (Sumbu Kanan)</span>
+              <span><i style="background: #38bdf8;"></i> pH</span>
+              <span><i style="background: #f59e0b;"></i> Kekeruhan (NTU)</span>
+              <span><i style="background: #22c55e;"></i> Tutupan (%)</span>
+              <span><i style="background: #ef4444;"></i> Indeks Stres</span>
             </div>
           </div>
 
@@ -1162,21 +1146,21 @@
 
           <div class="correlation-stats-grid">
             <div class="corr-stat-item">
-              <span class="muted">Korelasi Pearson (Kekeruhan &amp; PSI)</span>
+              <span class="muted">Korelasi kekeruhan &amp; stres</span>
               <strong class="text-warning" id="corrValTurbPsi">+0.68 (Korelasi Positif Sedang-Kuat)</strong>
             </div>
             <div class="corr-stat-item">
-              <span class="muted">Waktu Jeda Respon Tanaman (Lag Time)</span>
+              <span class="muted">Jeda respons tanaman</span>
               <strong id="corrValLag">~36–48 Jam Pasca Kekeruhan Naik</strong>
             </div>
             <div class="corr-stat-item">
-              <span class="muted">Efektivitas Pergantian Air Sugeno</span>
+              <span class="muted">Efek pengurasan air</span>
               <strong class="text-optimal" id="corrValEffect">Reduksi Kekeruhan -62% &amp; Stabilisasi PSI</strong>
             </div>
           </div>
 
           <div class="correlation-insight-note">
-            <strong>Catatan Dinamika Agronomi:</strong>
+            <strong>Catatan:</strong>
             <span id="corrInsightText">Data empiris menunjukkan peningkatan kekeruhan akibat pakan dan metabolit ikan berkorelasi dengan peningkatan indeks klorosis daun pada rentang 2 hari berikutnya. Eksekusi konfirmasi katup pengurasan berhasil mengembalikan kejernihan air dan mencegah nekrosis permanen.</span>
           </div>
         </article>
@@ -1185,8 +1169,8 @@
         <article class="card">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
             <div>
-              <h2 style="margin: 0;">Galeri Frame Terbaik Harian (Acuan Pertumbuhan)</h2>
-              <p class="muted" style="margin: 2px 0 0;">Frame terbaik per hari &amp; hasil capture live Raspberry Pi dari benih hingga siap panen. Klik kartu untuk melihat detail &amp; anotasi grid 4x6.</p>
+              <h2 style="margin: 0;">Foto Harian</h2>
+              <p class="muted" style="margin: 2px 0 0;">Klik foto untuk melihat detail.</p>
             </div>
             <span id="growthCountLabel" class="muted">Menampilkan 30 hari</span>
           </div>
@@ -1213,22 +1197,19 @@
   <div id="modal-db-config" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Pengaturan Alamat Jaringan Perangkat</h3>
+        <h3>Pengaturan Koneksi</h3>
         <button id="btn-close-db-config" class="btn-modal-close" type="button">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
-          Konfigurasi alamat endpoint REST API ESP32 dan stream kamera Raspberry Pi 4B:
-        </p>
         <div class="form-group" style="margin-bottom:12px;">
-          <label for="input-api-endpoint">URL Endpoint Telemetri ESP32 / Server API:</label>
+          <label for="input-api-endpoint">Alamat data sensor air</label>
           <input type="text" id="input-api-endpoint" class="form-input" value="http://localhost:8080/api/aquaponik/data">
-          <small class="text-muted">Menerima aliran data pH, kekeruhan, suhu, level air, dan status katup.</small>
+          <small class="text-muted">pH, kekeruhan, suhu, level air, dan status katup.</small>
         </div>
         <div class="form-group" style="margin-bottom:16px;">
-          <label for="input-cam-ip">Alamat IP Kamera Raspberry Pi (WiFi / Tailscale):</label>
+          <label for="input-cam-ip">Alamat IP kamera</label>
           <input type="text" id="input-cam-ip" class="form-input" value="10.11.0.98">
-          <small class="text-muted">Port default MJPEG: 8787 (misal 10.11.0.98 atau 100.123.187.56).</small>
+          <small class="text-muted">Contoh: 192.168.1.20 (port 8787 dipakai otomatis).</small>
         </div>
         <div class="modal-actions-row">
           <button id="btn-test-connection" class="btn-small-subtle" type="button">Uji Koneksi</button>
@@ -1245,19 +1226,19 @@
     <div class="modal-card" style="max-width: 740px; width: 94%;">
       <div class="modal-header">
         <div>
-          <h3 style="margin:0;">Kelola Data Capture Kamera</h3>
+          <h3 style="margin:0;">Kelola Foto</h3>
           <small id="manageCapturesSummary" style="color:#94a3b8;font-size:11.5px;">Memuat arsip foto...</small>
         </div>
         <button id="btn-close-manage-captures" class="btn-modal-close" type="button">&times;</button>
       </div>
       <div class="modal-body">
         <div class="cap-mgr-toolbar">
-          <div class="camera-switch-panel" role="group" aria-label="Filter Sumber Capture">
+          <div class="camera-switch-panel" role="group" aria-label="Filter sumber foto">
             <button type="button" class="switch-btn cap-filter-btn active" data-cap-filter="all">Semua</button>
-            <button type="button" class="switch-btn cap-filter-btn" data-cap-filter="auto_1h">Auto 1 Jam</button>
+            <button type="button" class="switch-btn cap-filter-btn" data-cap-filter="auto_1h">Otomatis</button>
             <button type="button" class="switch-btn cap-filter-btn" data-cap-filter="manual_capture">Manual</button>
           </div>
-          <input type="text" id="inputSearchCaptures" class="form-input" placeholder="Cari nama file / waktu..." style="max-width:200px;padding:5px 10px;font-size:12px;">
+          <input type="text" id="inputSearchCaptures" class="form-input" placeholder="Cari..." style="max-width:200px;padding:5px 10px;font-size:12px;">
           <div style="display:flex;gap:6px;align-items:center;">
             <label style="font-size:11.5px;color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input type="checkbox" id="chkSelectAllCaptures"> Pilih Semua
@@ -1281,8 +1262,8 @@
       <div class="growth-modal-body">
         <div class="growth-modal-img-col">
           <div class="modal-view-toggle" id="modalViewToggle">
-            <button type="button" id="btnViewAnno" class="toggle-btn active">Grid 4x6 &amp; Anotasi CV</button>
-            <button type="button" id="btnViewRaw" class="toggle-btn">Frame Asli Video</button>
+            <button type="button" id="btnViewAnno" class="toggle-btn active">Dengan Grid</button>
+            <button type="button" id="btnViewRaw" class="toggle-btn">Foto Asli</button>
           </div>
           <img id="modalImg" src="" alt="Frame terbaik tanaman" class="growth-modal-img">
           <p id="modalBestHour" class="muted" style="text-align: center; margin-top: 8px; font-size: 0.82rem;"></p>
@@ -1295,7 +1276,7 @@
           <p id="modalDate" class="muted" style="margin: 0 0 14px; font-size: 0.85rem;"></p>
           <div class="modal-stats-grid">
             <div class="modal-stat-box">
-              <span class="muted">Coverage</span>
+              <span class="muted">Tutupan</span>
               <strong id="modalCoverage">0.0%</strong>
             </div>
             <div class="modal-stat-box">
@@ -1303,7 +1284,7 @@
               <strong id="modalStatus">—</strong>
             </div>
             <div class="modal-stat-box">
-              <span class="muted">Indeks Stres (PSI)</span>
+              <span class="muted">Indeks Stres</span>
               <strong id="modalPSI">0.0</strong>
             </div>
             <div class="modal-stat-box">
@@ -1320,7 +1301,7 @@
             </div>
           </div>
           <div style="margin-top: 14px;">
-            <h2 style="font-size: 0.82rem;">Catatan Observasi Agronomi</h2>
+            <h2 style="font-size: 0.82rem;">Catatan</h2>
             <p id="modalCatatan" class="reko" style="margin: 0;"></p>
           </div>
         </div>
@@ -1331,8 +1312,8 @@
   <!-- SCRIPTS LOGIKA TERPADU -->
   <script src="./firebase-config.js"></script>
   <script src="./local-config.js"></script>
-  <script type="module" src="./src/dashboard.js?v=5.0"></script>
-  <script type="module" src="./monitoring.js?v=6.9"></script>
+  <script type="module" src="./src/dashboard.js?v=5.1"></script>
+  <script type="module" src="./monitoring.js?v=7.0"></script>
 
   <script>
     // Inisialisasi Toggle Panel Siklus Pertumbuhan di Bawah

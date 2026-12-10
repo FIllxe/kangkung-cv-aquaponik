@@ -38,5 +38,10 @@
       18
     ]
   ],
-  "catatan_jadwal": "Sesi pagi 07-09, siang 1x pukul 12.00 (uji pencahayaan siang Bab 4), sore 15-18 WIB."
+  "catatan_jadwal": "Sesi pagi 07-09, siang 1x pukul 12.00 (uji pencahayaan siang Bab 4), sore 15-18 WIB.",
+  "sudut_bed": {
+    "mode": "otomatis",
+    "titik_norm": null
+  },
+  "catatan_sudut_bed": "Kamera Pi permanen -> kalibrasi 4 sudut LUAR bed sekali: `python kalibrasi_sudut.py ambil` (Pi) -> `klik --gambar` (laptop) -> `set \"x,y x,y x,y x,y\"` (Pi). mode 'tetap' = pakai titik_norm (0..1, TL TR BR BL), deteksi otomatis + EMA dilewati; 'otomatis' = deteksi Canny/HSV. Kalibrasi ulang bila kamera bergeser/rotasi diubah (cek: `kalibrasi_sudut.py lihat`)."
 }

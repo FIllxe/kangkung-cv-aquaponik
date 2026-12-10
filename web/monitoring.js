@@ -664,7 +664,7 @@ function terapkanFilterWarnaDaun(imgEl, canvasEl, modeWarna, badgeEl) {
     canvasEl.style.display = "none";
     imgEl.classList.remove("hidden");
     imgEl.style.display = "block";
-    updateBadgeUI("Normal · Full RGB", "#38bdf8");
+    updateBadgeUI("Semua warna", "#38bdf8");
     return;
   }
 
@@ -701,9 +701,9 @@ function terapkanFilterWarnaDaun(imgEl, canvasEl, modeWarna, badgeEl) {
       else if (modeWarna === "yellow") pctFallback = Number(window._lastVisionMetrics.yellow_pct || 0).toFixed(1);
       else if (modeWarna === "brown") pctFallback = Number(window._lastVisionMetrics.brown_pct || 0).toFixed(1);
     }
-    const label = modeWarna === "green" ? "Hijau Sehat" : (modeWarna === "yellow" ? "Klorosis" : "Nekrosis");
+    const label = modeWarna === "green" ? "Hijau" : (modeWarna === "yellow" ? "Kuning" : "Cokelat");
     const col = modeWarna === "green" ? "#22c55e" : (modeWarna === "yellow" ? "#f59e0b" : "#ea580c");
-    updateBadgeUI(`${label}: ${pctFallback}% kanopi`, col);
+    updateBadgeUI(`${label}: ${pctFallback}%`, col);
     return;
   }
 
@@ -789,11 +789,11 @@ function terapkanFilterWarnaDaun(imgEl, canvasEl, modeWarna, badgeEl) {
   pct = pct || "0.0";
 
   if (modeWarna === "green") {
-    updateBadgeUI(`Hijau Sehat: ${pct}% kanopi`, "#22c55e");
+    updateBadgeUI(`Hijau: ${pct}%`, "#22c55e");
   } else if (modeWarna === "yellow") {
-    updateBadgeUI(`Klorosis (Kuning): ${pct}% kanopi`, "#f59e0b");
+    updateBadgeUI(`Kuning: ${pct}%`, "#f59e0b");
   } else if (modeWarna === "brown") {
-    updateBadgeUI(`Nekrosis (Cokelat): ${pct}% kanopi`, "#ea580c");
+    updateBadgeUI(`Cokelat: ${pct}%`, "#ea580c");
   }
 }
 
@@ -876,9 +876,9 @@ function renderSnapshot(p) {
 
   notes.forEach((note) => {
     if (p && p.timestamp) {
-      note.textContent = `Diambil ${waktuRelatif(p.timestamp)} · 1920×1080 · Grid Adaptif Kontinu`;
+      note.textContent = `Diambil ${waktuRelatif(p.timestamp)}`;
     } else {
-      note.textContent = "Foto Monitoring AI Real-time · Grid Adaptif Kontinu · 1920×1080";
+      note.textContent = "Foto terbaru bed tanaman";
     }
   });
 }
@@ -1019,7 +1019,7 @@ function tampilkanDashboard(p) {
   $(`sysStatus`).textContent = st;
   const sysNote = $(`sysNote`);
   sysNote.textContent = isLive
-    ? `data terakhir ${waktuRelatif(p.timestamp)} (${p.doc_id || ""})`
+    ? `data terakhir ${waktuRelatif(p.timestamp)}`
     : "mode demo — data contoh";
   sysNote.style.color = isLive ? "" : "var(--warning)";
 
@@ -1755,7 +1755,7 @@ async function ambilCaptureImage(pesanNotice = null) {
 
   const notes = [$("snapshotNote"), $("dashSnapshotNote")].filter(Boolean);
   notes.forEach((note) => {
-    note.textContent = "Mengambil & memproses gambar AI (Grid 24-Zona & Kesiapan Panen)...";
+    note.textContent = "Mengambil dan menganalisis foto…";
   });
 
   // 1. Trigger capture on-demand + proses AI langsung di Raspberry Pi (/capture)
@@ -1899,8 +1899,8 @@ async function ambilCaptureImage(pesanNotice = null) {
 
   notes.forEach((note) => {
     note.textContent = infoPanen
-      ? `Capture AI (${waktuStr} WIB) · ${infoPanen} · Grid 24-Zona · 1920×1080`
-      : `Capture AI (${waktuStr} WIB) · Grid 24-Zona & Kesiapan Panen · 1920×1080`;
+      ? `Foto ${waktuStr} WIB · ${infoPanen}`
+      : `Foto ${waktuStr} WIB`;
   });
 
   // Simpan hasil capture ke galeri web (/api/aquaponik/captures) + catat ke siklus pertumbuhan live
@@ -1954,7 +1954,7 @@ function tampilkanFotoCaptureKeLayar(item) {
     im.src = `${item.url}?_t=${Date.now()}`;
   });
   notes.forEach((n) => {
-    n.textContent = `Foto Tersimpan (${jam} WIB)${panenTag} · ${item.filename}`;
+    n.textContent = `Foto tersimpan · ${jam} WIB${panenTag}`;
   });
 }
 
@@ -2430,7 +2430,7 @@ function renderTabSiklus() {
   if (retBadge && dataPertumbuhan.retention_policy) {
     const tot = dataPertumbuhan.retention_policy.total_stored_cycles || numKeys.length;
     const maxC = dataPertumbuhan.retention_policy.max_cycles_stored || 3;
-    retBadge.textContent = `${tot} / ${maxC} SIKLUS TERSIMPAN (FIFO)`;
+    retBadge.textContent = `${tot} / ${maxC} siklus`;
     retBadge.className = `badge ${tot >= maxC ? "badge-wait" : "badge-live"}`;
   }
 }
@@ -2475,7 +2475,7 @@ function renderRingkasanSiklus(siklus) {
 
   const covTarget = $("growthCovTarget");
   if (covTarget) {
-    covTarget.textContent = isVideo ? "Panen raya: IMG_4209 (91.6%)" : "Target panen: ≥ 80%";
+    covTarget.textContent = isVideo ? "Panen raya: IMG_4209 (91.6%)" : "Siap panen: ≥ 55%";
   }
 
   const ps = $("growthAvgPSI");

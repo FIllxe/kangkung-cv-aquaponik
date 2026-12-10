@@ -21,6 +21,7 @@
 | `fuzzy_input` | map | ✅ | input crisp untuk tim fuzzy: `{green_pixels, yellow_pixels, brown_pixels, classified_pixels, kuning_pct, coklat_pct, zona_sakit, psi, psi_maks, valid, reason, psi_versi, frame_id, captured_at_ms, indeks_sehat}` — definisi PSI di bawah |
 | `snapshot_url` | string/null | ⬜ | URL foto di Storage (isi setelah upload PNG/JPG) |
 | `suhu_pi_c` | number/null | ⬜ | suhu SoC Pi saat capture (untuk monitoring ketahanan hardware) |
+| `sumber_sudut` | string/null | ⬜ | asal 4 sudut bed: `tetap` (kalibrasi `raspi/kalibrasi_sudut.py`) \| `otomatis` (Canny/HSV + EMA) \| `live` (dari `camera_live`) \| `penuh` (seluruh frame, cadangan) |
 
 **Doc ID:** `{device_id}_{YYYYmmddTHHMMSS}` — contoh: `pi-bed-01_20260903T211532`
 

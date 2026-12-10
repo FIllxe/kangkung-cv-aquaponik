@@ -1,5 +1,10 @@
 # Web Dashboard — Capstone Aquaponik Eco Farm UNNES
 
+> **Folder ini adalah SATU-SATUNYA sumber web.** Edit di sini, jalankan dari
+> sini (`start_server.bat`), lalu kirim ke Pi dari sini. Proyek lama
+> `Project capstone/web aquaponik/` (Vite + `dist/`) sudah tidak dipakai — jangan
+> diedit atau dijalankan lagi agar tidak ada tiga versi berbeda.
+
 Folder ini adalah salinan web yang berjalan di Raspberry Pi
 (`~/web_aquaponik/dist`, layanan `aquaponik-web.service`, port 8080).
 

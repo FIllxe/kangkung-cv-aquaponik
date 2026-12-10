@@ -312,7 +312,7 @@ function updateVisionUI() {
 
   const dashNote = document.getElementById('dashSnapshotNote');
   if (dashNote) {
-    dashNote.textContent = `Foto Monitoring AI Real-time · 1920×1080 · PSI ${state.psi.toFixed(1)}% · Hijau ${state.greenPct.toFixed(1)}%`;
+    dashNote.textContent = `Indeks stres ${state.psi.toFixed(1)} · Hijau ${state.greenPct.toFixed(1)}%`;
   }
 
   renderTopDownCamera();
@@ -887,9 +887,9 @@ if (dbModeSelect) {
     state.dataSourceMode = e.target.value;
     if (dataSourceLabel) {
       if (state.dataSourceMode === 'simulasi') {
-        dataSourceLabel.textContent = 'Data Simulasi Interaktif';
+        dataSourceLabel.textContent = 'Simulasi';
       } else {
-        dataSourceLabel.textContent = `Mode Live: ${state.dataSourceMode.toUpperCase()}`;
+        dataSourceLabel.textContent = 'Live';
       }
     }
     setupHardwarePolling();
@@ -919,7 +919,7 @@ if (btnTestConnection) {
         alert('Berhasil terhubung ke endpoint hardware!\n' + JSON.stringify(data, null, 2));
         if (statusDb) {
           statusDb.className = 'status-pill status-online';
-          statusDb.innerHTML = '<span class="status-dot"></span> Database: <strong>Live ESP32</strong>';
+          statusDb.innerHTML = '<span class="status-dot"></span><span>Database <strong>Live</strong></span>';
         }
       } else {
         throw new Error(`HTTP Error ${resp.status}`);
@@ -1004,7 +1004,7 @@ function applyHardwarePayload(payload) {
     const connected = Boolean(payload.esp32_link.connected);
     const stale = Boolean(payload.esp32_link.stale_guard);
     espPill.className = `status-pill ${connected && !stale ? 'status-online' : 'status-sync'}`;
-    espPill.innerHTML = `<span class="status-dot"></span><span>ESP32 <strong>${connected ? (stale ? 'Stale' : 'Live') : 'Standby'}</strong></span>`;
+    espPill.innerHTML = `<span class="status-dot"></span><span>Sensor Air <strong>${connected ? (stale ? 'Tertunda' : 'Live') : 'Standby'}</strong></span>`;
   }
 
   updateVisionUI();

@@ -40,6 +40,7 @@ try:
     )
     from fuzzy_export import hitung_fuzzy
     from kangkung_cv import normalisasi_kecerahan_adaptif, parameter_adaptif
+    from sudut_tetap import muat_sudut_tetap, ke_piksel
     _CV_READY = True
 except Exception as _cv_err:
     _CV_READY = False
@@ -333,8 +334,15 @@ class Kamera:
             fr, bright_info = normalisasi_kecerahan_adaptif(fr)
 
             pts = None
-            det = deteksi_sudut_bed(fr)
-            if det is not None:
+            # Kamera permanen: pakai sudut hasil kalibrasi (sama dengan kangkung_pi.py),
+            # supaya grid di live stream identik dengan grid analisis per jam.
+            norm = muat_sudut_tetap(BASE / "config.json")
+            det = ke_piksel(norm, fr.shape) if norm is not None else deteksi_sudut_bed(fr)
+            if norm is not None:
+                pts = det
+                self._cached_pts = pts
+                self._miss_count = 0
+            elif det is not None:
                 pts = self._smoother.update(det) if self._smoother else det
                 self._cached_pts = pts
                 self._miss_count = 0

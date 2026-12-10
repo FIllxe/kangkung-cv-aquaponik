@@ -210,7 +210,7 @@ export class TopDownCameraSimulation {
     // Text OSD
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.fillStyle = '#00ffcc';
-    ctx.fillText(`CAM-01: RPi 4 TOP-DOWN [${this.viewMode.toUpperCase()}]`, 14, 20);
+    ctx.fillText(`KAMERA BED · ${this.viewMode.toUpperCase()}`, 14, 20);
 
     ctx.fillStyle = '#ffffff';
     const now = new Date();

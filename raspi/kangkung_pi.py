@@ -26,6 +26,7 @@ from adaptive_bed import (deteksi_sudut_bed, CornerSmoother, matriks_warp,
 from kangkung_cv import (get_status, get_kesehatan, BED_CONFIG,
                          normalisasi_kecerahan_adaptif)
 from fuzzy_export import hitung_fuzzy
+from sudut_tetap import muat_sudut_tetap, ke_piksel
 from thermal_guard import dalam_batas
 import camera_pi
 import firebase_uplink
@@ -137,23 +138,36 @@ def _ambil_bed_pts_live(frame_shape):
 
 
 def analisis(frame, smoother):
-    """Normalisasi kecerahan adaptif -> deteksi bed -> warp -> mask warna -> hasil per zona + global."""
+    """Normalisasi kecerahan adaptif -> sudut bed -> warp -> mask warna -> hasil per zona + global.
+
+    Sumber sudut bed (berurutan):
+      1. "tetap"    : hasil kalibrasi di config.json (kalibrasi_sudut.py) — kamera Pi permanen
+      2. "otomatis" : deteksi Canny/HSV + EMA
+      3. "live"     : sudut dari camera_live (vision.json) bila deteksi 1 frame gagal
+      4. "penuh"    : seluruh frame (cadangan terakhir)
+    """
     frame, _ = normalisasi_kecerahan_adaptif(frame)
-    pts = deteksi_sudut_bed(frame)
+    norm = muat_sudut_tetap(BASE / "config.json")
+    if norm is not None:
+        pts, sumber = ke_piksel(norm, frame.shape), "tetap"
+    else:
+        pts, sumber = deteksi_sudut_bed(frame), "otomatis"
     if pts is None:
         live_pts = _ambil_bed_pts_live(frame.shape)
         if live_pts is not None:
-            pts = live_pts
+            pts, sumber = live_pts, "live"
         else:
             print("[INFO] Kontur bed belum terdeteksi, fallback menggunakan area frame penuh.")
             H, W = frame.shape[:2]
             pts = np.float32([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]])
-    else:
+            sumber = "penuh"
+    elif sumber == "otomatis":
         pts = smoother.update(pts)
     warped = warp_bed(frame, matriks_warp(pts))
     hasil = analisis_bed_lengkap(warped, adaptif=True)
     hasil["frame_norm"] = frame
     hasil["pts"] = pts
+    hasil["sumber_sudut"] = sumber
     return hasil
 
 
@@ -244,6 +258,8 @@ def buat_payload(cfg, hasil, suhu):
         "zona": hasil["zona"],
         "snapshot_url": None,
         "suhu_pi_c": round(suhu, 1) if suhu is not None else None,
+        # Asal 4 sudut bed: tetap | otomatis | live | penuh (lihat analisis()).
+        "sumber_sudut": hasil.get("sumber_sudut"),
     }, did
 
 
@@ -315,7 +331,7 @@ def siklus(cfg, smoother):
         except Exception as _e_proc:
             print(f"[WARN] Gagal update siklus pertumbuhan: {_e_proc}")
 
-    print(f"[OK] {did}  cov={hasil['coverage_rata']}%  "
+    print(f"[OK] {did}  sudut={hasil.get('sumber_sudut')}  cov={hasil['coverage_rata']}%  "
           f"kuning={payload['fuzzy_input']['kuning_pct']}%  "
           f"coklat={payload['fuzzy_input']['coklat_pct']}%  "
           f"suhu={payload['suhu_pi_c']}")
